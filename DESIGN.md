@@ -17,11 +17,11 @@ typography:
 
 ## Overview
 
-The sky contains a signature that will fly apart. Its shape, the birds, the moving water and the sound all share the same horizon.
+The signature is the main subject through dusk, the eclipse, night and the storm. A visitor can change the light and teach the flock a new path. Its shape, the birds, the moving water and the sound all share the same horizon.
 
 ## Colors
 
-Silhouettes use ink at sunset and become light against the night sky. The controls along the water stay light at both times.
+Silhouettes use ink at sunset and become light against the night sky. The controls along the water stay light in each sky. Keep the horizon fixed at 85.4 percent of the view height. Align each reflection with the light source.
 
 ## Typography
 
@@ -33,4 +33,4 @@ Keep commands on the edges. Reserve the air above the horizon for the flight. Le
 
 ## Motion
 
-Each swift has its own phase and steering. The larger formation flexes with the wing tips. Motion can be paused. The soundscape requires a gesture.
+Each swift has its own phase and steering. The larger formation flexes with the wing tips. Light, water and the flock respond to a gesture together. The sun is a direct control, with the eclipse reached by lifting it. Motion can be paused. The soundscape requires a gesture.

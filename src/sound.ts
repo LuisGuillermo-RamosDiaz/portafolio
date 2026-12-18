@@ -124,6 +124,19 @@ function createCoast(context: AudioContext) {
     }
   }
 
+  function thunder(x:number) {
+    if (document.hidden) return
+    const pan=2*x-1
+    const arrival=context.currentTime+.31
+    layer(arrival,29,pan,pan*.16,[
+      [0,0,960],[.025,.65,1700],[.15,.3,470],[.34,.84,210],
+      [.6,.46,180],[1.25,.54,138],[2.5,.24,94],[4.6,0,80]
+    ])
+    layer(arrival+.17,52,pan,-pan*.72,[
+      [0,0,480],[.1,.34,360],[.51,.29,260],[1.4,.15,150],[3.1,0,98]
+    ])
+  }
+
   let timer: number
   let next = context.currentTime
   function schedule() {
@@ -154,7 +167,7 @@ function createCoast(context: AudioContext) {
     output.gain.setTargetAtTime(0, context.currentTime, .018)
     window.setTimeout(() => void context.close(), 130)
   }
-  return { pass, visibility, stop }
+  return { pass, visibility, stop, thunder }
 }
 
 let coast: ReturnType<typeof createCoast> | undefined
@@ -179,6 +192,8 @@ export async function setSound(on: boolean): Promise<void> {
     throw error
   }
 }
+
+export function thunder(x:number):void { coast?.thunder(x) }
 
 export function flyBy(): void {
   coast?.pass()

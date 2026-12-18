@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="[[A flock spelling out Guillermo Ramos over an ocean at sunset.|Una bandada forma el nombre Guillermo Ramos sobre el mar al atardecer.]]">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/swift.svg">
-  <link rel="preload" href="/pacific.webp" as="image" fetchpriority="high">
+
   <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link href="/style.css" rel="stylesheet">
@@ -26,13 +26,16 @@
 </head>
 <body>
   <div id="stage">
-    <img src="/pacific.webp" alt="" fetchpriority="high" id="sky">
-    <img id="night" alt="">
-    <canvas id="water" aria-hidden="true"></canvas>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="weather" aria-hidden="true"></canvas>
+    <button id="orb" class="js" aria-label="[[Move the sun or moon with the arrow keys, or press to switch skies|Mueve el sol o la luna con las flechas o pulsa para cambiar de cielo]]"></button>
     <canvas id="birds" aria-hidden="true"></canvas>
     <header>
       <a class="brand" href="{{path}}" aria-label="Guillermo Ramos"><img src="/swift.svg" width="52" height="38" alt=""><span>Guillermo Ramos</span></a>
       <nav>
+        <button id="pass" hidden aria-label="[[Share your flight|Compartir tu vuelo]]">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4m-4-4v12M7 10H4v11h16V10h-3"/></svg>
+        </button>
         <a id="language" href="[[/es/|/]]" lang="[[es|en]]" aria-label="[[ES · Español|EN · English]]">[[ES|EN]]</a>
         <button id="theme" class="js" aria-label="[[Night sky|Cielo nocturno]]" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11ZM17 3v5m-2.5-2.5h5"/></svg>
@@ -49,6 +52,10 @@
         <button id="share" class="solid" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4m-4-4v12M7 10H4v11h16V10h-3"/></svg>
           [[Share|Compartir]]
+        </button>
+        <button id="storm" class="solid" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
+          <span>[[Call a storm|Trae la tormenta]]</span>
         </button>
         <button id="create" class="solid">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18c8-4 15-16 11-16s-9 20-4 18c2-.8 5-9 5-5s2 4 3 2c1-2 3-3 5-2"/></svg>
@@ -107,7 +114,7 @@
     <dialog id="profile" aria-labelledby="name">
       <button class="close" aria-label="[[Close|Cerrar]]"></button>
       <h2 id="name">Guillermo Ramos</h2>
-      <p>[[I write software. Here, every bird beats its own wings.<br>Your drawing fits inside a link.|Escribo software. Aquí, cada ave aletea a su ritmo.<br>Tu dibujo cabe dentro de un enlace.]]</p>
+      <p>[[I write software. Here you can move the sun,<br>draw lightning and teach a flock your handwriting.|Desarrollo software. Aquí puedes mover el sol,<br>dibujar rayos y enseñarle tu letra a una bandada.]]</p>
       <div class="mail">
         <a href="mailto:contact@guillermoramos.dev">contact@guillermoramos.dev</a>
         <button id="email" aria-label="[[Copy email|Copiar correo]]"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16H3V3h12v1"/></svg></button>

@@ -1,94 +1,198 @@
-// Match the plate's crop in the viewport and in exported prints.
-export function crop(image: HTMLImageElement, w: number, h: number) {
-  const width = w / h <= 1.2 ? Math.max(w, h * image.naturalWidth / image.naturalHeight) : w
-  const align = image.id === 'sky' ? .52 : .5
-  return { x: (w - width) * align, width }
-}
+import { initial, type Sky } from './bay'
+import { daylight } from './daylight'
+import { clamp, type Point } from './gestures'
+import { weather } from './weather'
+import { thunder } from './sound'
 
-export function sea(canvas: HTMLCanvasElement, day: HTMLImageElement, night: HTMLImageElement) {
-  const ctx = canvas.getContext('2d')!
-  const plate = document.createElement('canvas')
-  const source = plate.getContext('2d')!
-  let timer = 0
-  let frame = 0
-  let previous = 0
-  let moving = true
-  let image = day
-
-  function draw(now: number) {
+export function sea(
+  canvas: HTMLCanvasElement,
+  climate: HTMLCanvasElement,
+  orb: HTMLElement,
+  impact: (x: number) => void
+) {
+  const sky = initial()
+  const bay = daylight(canvas)
+  const effects = weather(climate)
+  let moving = true,
+    dim = 0,
+    wet = 0,
+    held = false,
+    positioned = false
+  let frame = 0,
+    previous = 0,
+    full = 0,
+    next = 0
+  let dirty = true,
+    loaded = false
+  let stroke: Point[] = []
+  let since = -5,
+    bolt = -5,
+    preview: Point[] = []
+  let lastSound = -2
+  function trigger(x: number) {
+    sky.boltX = x
+    if (moving && !preview.length) impact(x)
+    bolt = sky.time
+    next = sky.time + 5.6 + Math.random() * 7
+    if (moving && sky.time > lastSound + 1.4) {
+      lastSound = sky.time
+      thunder(x)
+    }
+    dirty = true
+  }
+  function place() {
+    orb.style.left = sky.x * 100 + '%'
+    orb.style.top = sky.y * 100 + '%'
+  }
+  function rest() {
+    sky.x = 0.5 + (canvas.width > canvas.height ? 0.022 : 0.008) * (1 - dim)
+    sky.y = dim ? 0.811 : 0.823
+    place()
+  }
+  function paintFrame(now: number, dt: number) {
+    sky.age += dt
+    sky.time += dt
+    const ease = 1 - Math.exp(-dt * 3.65)
+    const blend = (v: number, target: number) =>
+      Math.abs(v - target) < 0.004 ? target : v + (target - v) * ease
+    const shifting = sky.storm !== wet || sky.dark !== dim || held
+    if (!held) {
+      sky.storm = blend(sky.storm, wet)
+      sky.dark = blend(sky.dark, dim)
+      sky.brightness = 1 - 0.81 * Math.sin(sky.dark * Math.PI)
+    }
+    if (wet && sky.storm > 0.52 && sky.time > next && !preview.length) trigger(0.2 + Math.random() * 0.6)
+    const t = sky.time - bolt
+    const age = (sky.time - since) / 1.46
+    const writing = preview.length > 1
+    if (writing) sky.boltX = preview[preview.length - 1].x
+    sky.flash = wet ? (writing ? 0.75 : Math.min(1, 1.67 * Math.exp(-t * 3.14))) : 0
+    const update = dirty || shifting || now - full > (wet ? 96 : 430) || (wet && t < 1.4)
+    bay.render(sky, !update)
+    if (update) full = now
+    if (wet || dim || shifting || writing || age < 1.7 || dirty) {
+      effects(sky, writing ? preview : stroke, writing ? 1 : wet ? 1 + Math.max(0, age) * 0.86 : age, !moving)
+    }
+    dirty = false
+  }
+  function tick(now: number) {
     frame = 0
     if (!moving || document.hidden) return
-    if (now - previous > 41) {
+    if (now - previous > 32) {
+      const dt = Math.max(0, Math.min(0.12, (now - previous) / 1000))
       previous = now
-      const { width, height } = canvas
-      const time = now * .001
-      ctx.clearRect(0, 0, width, height)
-      const start = image === day ? 0 : height * .19
-      for (let y = Math.ceil(start); y < height; y++) {
-        const depth = (y - start) / height
-        const phase = y * .23 - time * 2
-        const swell = Math.sin(phase) + Math.sin(y * .79 + time) * .45
-        const drift = Math.sin(.65 * y - time * 2) + Math.sin(y * .23 + time * .8)
-        const offset = depth * (drift * 9 + Math.sin(.31 * y + time) * 4)
-        const row = y + depth * swell * 2.6
-        ctx.drawImage(plate, 20 + offset, row, width, 1, 0, y, width, 1)
-      }
+      paintFrame(now, dt)
     }
-    frame = requestAnimationFrame(draw)
+    frame = requestAnimationFrame(tick)
   }
-
-  function refresh(delay = 0) {
-    clearTimeout(timer)
-    cancelAnimationFrame(frame)
-    canvas.style.opacity = '0'
-    timer = window.setTimeout(() => {
-      if (!moving || !image.naturalWidth || document.hidden) return
-      const w = canvas.width = Math.min(1920, Math.round(canvas.clientWidth * devicePixelRatio))
-      const h = canvas.height = Math.round(canvas.clientHeight * w / canvas.clientWidth)
-      const fullHeight = h / .15
-      plate.width = w + 40
-      plate.height = h + 5
-      const view = crop(image, w, fullHeight)
-      source.drawImage(image, view.x + 20, h - fullHeight, view.width, fullHeight)
-      canvas.style.opacity = '1'
-      draw(performance.now())
-    }, delay)
+  function start() {
+    if (!moving || frame || document.hidden || !loaded) return
+    previous = performance.now()
+    frame = requestAnimationFrame(tick)
   }
-  document.addEventListener('visibilitychange', () => refresh())
-  day.addEventListener('load', () => refresh())
+  function refresh() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h) return
+    const scale = Math.min(2, Math.max(1.16, devicePixelRatio), Math.sqrt(2_150_000 / (w * h)))
+    canvas.width = climate.width = Math.round(w * scale)
+    canvas.height = climate.height = Math.round(h * scale)
+    loaded = true
+    if (!held && !positioned) rest()
+    dirty = true
+    paintFrame(performance.now(), 0)
+    start()
+  }
+  document.addEventListener('visibilitychange', start)
   return {
     refresh,
-    setLight(dark: boolean) {
-      image = dark ? night : day
-      refresh(1180)
+    setLight(night: boolean, storm: boolean, instant = false) {
+      held = false
+      positioned = false
+      dim = Number(night)
+      wet = Number(storm)
+      rest()
+      if (instant || !moving) {
+        sky.dark = dim
+        sky.storm = wet
+      }
+      stroke = []
+      preview = []
+      since = bolt = -5
+      next = sky.time + 0.59
+      if (!moving && wet) {
+        sky.boltX = 0.68
+        bolt = sky.time - 0.18
+      }
+      dirty = true
+      if (loaded) paintFrame(performance.now(), 0)
+    },
+    drag(x: number, y: number) {
+      positioned = true
+      sky.x = clamp(x)
+      sky.y = Math.min(0.868, Math.max(0.055, y))
+      sky.brightness = 1
+      held = true
+      place()
+      dirty = true
+      if (!moving) paintFrame(performance.now(), 0)
+    },
+    drop() {
+      held = false
+      dirty = true
+    },
+    hit(x: number, y: number) {
+      if (y > 0.845) {
+        sky.waveX = x
+        sky.waveY = y
+        sky.age = 0
+      } else if (wet && moving) trigger(x)
+    },
+    draw(points: Point[]) {
+      preview = points
+      dirty = true
+    },
+    play(points: Point[]) {
+      stroke = points
+      preview = []
+      since = sky.time
+      if (wet && points.length) trigger(points[points.length - 1].x)
+    },
+    snapshot(): Sky {
+      return { ...sky, dark: dim, storm: wet, brightness: 1 }
     },
     move(enabled: boolean) {
       moving = enabled
-      refresh()
+      if (!enabled) {
+        sky.storm = wet
+        sky.dark = dim
+        dirty = true
+        if (loaded) paintFrame(performance.now(), 0)
+      } else start()
     },
     async photograph(flock: HTMLCanvasElement) {
       const photo = document.createElement('canvas')
-      const w = photo.width = flock.width
-      const h = photo.height = flock.height
+      const w = (photo.width = flock.width)
+      const h = (photo.height = flock.height)
       const context = photo.getContext('2d')!
-      const view = crop(image, w, h)
-      context.drawImage(image, view.x, 0, view.width, h)
-      if (image === night) context.filter = 'invert(1)'
+      context.drawImage(bay.view, 0, 0, w, h)
+      context.drawImage(climate, 0, 0, w, h)
+      if (dim || wet || sky.y < 0.35) context.filter = 'invert(1)'
       context.drawImage(flock, 0, 0)
       context.filter = 'none'
       context.textAlign = 'center'
       context.fillStyle = '#fff'
       context.shadowColor = '#000'
       context.shadowBlur = 5
-      context.font = `560 ${Math.max(13, Math.min(w * .026,h * .023))}px Figtree`
-      context.fillText('guillermoramos.dev', w / 2, h * .958)
-      const file = await new Promise<Blob | null>(resolve => photo.toBlob(resolve,'image/jpeg', .96))
-      if (!file) throw Error('Export failed')
+      context.font = `560 ${Math.max(13, Math.min(w * 0.026, h * 0.023))}px Figtree`
+      context.fillText('guillermoramos.dev', w / 2, h * 0.958)
+      const file = await new Promise<Blob | null>((resolve) => photo.toBlob(resolve, 'image/jpeg', 0.96))
+      if (!file) throw Error('Could not create image')
       const link = document.createElement('a')
       link.href = URL.createObjectURL(file)
       link.download = 'flight.jpg'
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-    }
+    },
   }
 }
