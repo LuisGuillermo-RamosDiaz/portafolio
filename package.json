@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/flight.mjs",
     "dev": "node build.mjs --serve"
   },
   "devDependencies": {
@@ -13,9 +14,6 @@
     "typescript": "~5.9.3"
   },
   "dependencies": {
-    "@netlify/blobs": "11.1.14",
-    "@netlify/functions": "7.1.0",
-    "mediabunny": "1.66.8",
-    "qrcode-generator": "2.0.4"
+    "mediabunny": "1.66.8"
   }
 }

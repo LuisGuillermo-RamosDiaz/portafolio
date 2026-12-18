@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 await mkdir('dist/es', { recursive: true })
 await cp('static','dist',{ recursive: true })
-await build({ entryPoints: ['src/main.ts','src/flight-worker.ts','src/style.css'], outdir: 'dist', bundle: true,
+await build({ entryPoints: ['src/main.ts','src/flight-worker.ts','src/sky-worker.ts','src/style.css'], outdir: 'dist', bundle: true,
   target: ['safari16.4', 'chrome110', 'firefox115'], minify: true, format: 'esm', splitting: true,
   chunkNames: 'lib/[name]-[hash]', external: ['/fonts/*'] })
 
