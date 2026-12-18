@@ -2,6 +2,8 @@ import { createPainter, stride } from './wings'
 import { livePainter } from './renderer'
 import { layout, randomSequence, swift } from './formation'
 import type { Message } from './keepsake'
+import { Current } from './wake'
+import { at, type Point } from './gestures'
 
 const tau = 2 * Math.PI
 const { sin, cos, min, max, sqrt } = Math
@@ -64,6 +66,49 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
   let intensity = 1
   let caption = 0
   let emblem = new Float32Array(0)
+  let trace:Point[] | undefined
+  let gesture = new Float32Array(0)
+  let turning = 0, gust = 0, lastX = -1, lastY = -1, activeUntil = -1
+  let wind = new Current()
+
+  function lift(dt:number) {
+    if (!dt || offline) return
+    if (pointerX >= 0 && lastX >= 0) {
+      const dx = (pointerX-lastX)/width, dy = (pointerY-lastY)/height
+      const speed = Math.min(.075,Math.hypot(dx,dy))
+      if (speed > .0008) {
+        const head = Math.atan2(dy,dx)
+        const vx = cos(head), vy = sin(head)
+        for (const s of [-1,1]) {
+          wind.turn(pointerX/width + s*vy*.05,pointerY/height - s*vx*.05,
+            vx*speed*17,vy*speed*17,s*speed*5)
+        }
+        turning += speed*(vx + vy*2)
+        activeUntil = clock+2.4
+      }
+    }
+    lastX = pointerX
+    lastY = pointerY
+    if (activeUntil > clock) wind.step()
+  }
+
+  function shape(points:Point[]) {
+    // Allocate a ribbon along the visitor's actual score. Broaden pauses
+    // into turning circles so a stationary hand never produces a solid dot.
+    const offsets = new Float32Array(target.count*2)
+    for (let i=0; i<target.count; i++) {
+      const k = i*stride
+      const u = seeds[k]
+      const {x,y} = at(points,u)
+      const next = at(points,Math.min(1,u+.014))
+      const radius = .011 + .075/(1+Math.hypot(x-next.x,y-next.y)*96)
+      const spread = radius * sqrt(seeds[k+1])
+      const theta = seeds[k+2]*tau
+      offsets[i*2] = (x-.5)*.89 + spread*cos(theta)
+      offsets[i*2+1] = (y-.5)*.72 + spread*sin(theta)
+    }
+    return offsets
+  }
 
   function render(dt: number) {
     const { points, count, span } = target
@@ -74,7 +119,11 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
     const recover = Math.exp(-dt * 3.8)
     const radius2 = radius * radius
     const flight = elapsed < 5.7
+    lift(dt)
+    const windy = activeUntil > time
     if (flight && emblem.length < count * 2) emblem = swift(count)
+    if (flight && trace && gesture.length !== count*2) gesture = shape(trace)
+    const mark = trace ? gesture : emblem
     const spread = min(w * .86, h * .91)
     const flap = sin(elapsed * 5.4 - 1.1)
     const yaw = (elapsed - 2.72) * .25
@@ -95,8 +144,8 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
         const soar = ramp(phase / 1.35) * ramp((4.8 - phase) / 1.4)
         // A rolling wave crosses the flock. Each streamline has a different depth.
         const along = u * 1.12 - .06 + .24 * (a - .5)
-        const angle = along * 6.8 + elapsed * 1.95 + (c - .5) * .93
-        const twist = b * tau + elapsed * 1.75
+        const angle = along * (6.8 + 1.65 * sin(gust)) + elapsed * 1.95 + (c - .5) * .93 + gust
+        const twist = b * tau + elapsed * (1.75 + .55 * sin(gust*2))
         const depth = sin(twist) * (.55 + .45 * cos(angle * 1.7))
         const arc = sin(angle) * (.16 + .065 * depth)
         const wingX = along + cos(angle) * .12 + depth * .21
@@ -110,9 +159,9 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
         // lag behind so the figure never completely loses its fringes.
         const reveal = ramp((elapsed - 1.32 - c * .29) / .87) * ramp((4.12 - elapsed - a * .28) / .91)
         const join = reveal * (1 - .72 * d ** 22)
-        const ex = emblem[p]
-        const ey = emblem[p+1]
-        const bend = max(0, Math.abs(ex) - .085) ** 1.5 * (ey < .02 ? 1 : 0)
+        const ex = mark[p]
+        const ey = mark[p+1]
+        const bend = trace ? 0 : max(0, Math.abs(ex) - .085) ** 1.5 * (ey < .02 ? 1 : 0)
         const scale = spread * (.92 + yaw)
         const markX = driftX + scale * (ex + .055 * bend * flap - yaw * ey)
         const markY = h * .415 + scale * (ey + .56 * bend * flap + yaw * ex + .024 * flap)
@@ -125,6 +174,12 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
       const dy = y - pointerY
       const dist2 = dx * dx + dy * dy
       let sx = scatter[p] * recover, sy = scatter[p+1] * recover
+      if (windy) {
+        const px = (x + sx)/w, py = (y + sy)/h
+        const factor = (.6 + .8*c) * dt * 35 * ramp((activeUntil-time)*2)
+        sx += factor * w * wind.horizontal(px,py)
+        sy += factor * h * wind.vertical(px,py)
+      }
       if (dist2 < radius2) {
         const distance = sqrt(dist2) + .01
         const force = (1 - distance / radius) ** 2 * radius * (1 + d) / distance
@@ -205,10 +260,17 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
     fly(arrival = false) {
       if (!intensity) return
       if (!arrival && clock - launch < 5.4) return
+      if (!offline) gust = (clock*.73 + turning*1.1) % tau
+      if (arrival || !trace) trace = undefined
       launch = clock - (arrival ? 3.18 : 0)
       canvas.classList.add('flying')
       render(0)
       pointerX = -1000
+    },
+    carry(points:Point[]) {
+      trace = points.length ? points : undefined
+      gesture = new Float32Array(0)
+      launch = -10
     },
     point(x: number, y: number) {
       pointerX = x
@@ -219,6 +281,8 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
       if (!speed && target) {
         launch = -10
         scatter.fill(0)
+        activeUntil = -1
+        wind = new Current()
         render(0)
       }
       start()

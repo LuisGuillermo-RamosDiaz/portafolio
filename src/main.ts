@@ -4,6 +4,8 @@ import { flyBy, setSound } from './sound'
 import { decodeMessage, encodeMessage, type Message } from './keepsake'
 import { sea } from './ocean'
 import { studio } from './studio'
+import { readDuet, unpack } from './gestures'
+import { createDuet } from './duet'
 
 const byId = (id: string) => document.getElementById(id)!
 const stage = byId('stage')
@@ -22,6 +24,16 @@ let noticeTimer = 0
 let filmController: AbortController | undefined
 let motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
 let sound = false
+let returnHash = ''
+const duet = createDuet(() => {
+  route(returnHash)
+  void openPage()
+})
+byId('join').onclick = () => {
+  returnHash = location.hash
+  route('duet',true)
+  void openPage()
+}
 
 let viewWidth = 0, viewHeight = 0
 function resize() {
@@ -59,16 +71,24 @@ byId('sound').onclick = async () => {
   byId('sound').querySelector('span')!.textContent = sound ? tr('Sound on','Con sonido') : tr('Sound off','Sin sonido')
 }
 byId('release').onclick = release
+let dragOrigin: [number,number] | undefined
+let dragged = false
+stage.addEventListener('pointerdown',e => {
+  dragged = false
+  dragOrigin = e.target === stage ? [e.clientX,e.clientY] : undefined
+})
 stage.addEventListener('pointermove', e => {
+  if (dragOrigin && Math.hypot(e.clientX-dragOrigin[0], e.clientY-dragOrigin[1]) > 7) dragged = true
   if (e.target === stage) flock.point(e.clientX, e.clientY)
   else flock.point(-1000,0)
 })
 stage.addEventListener('pointerup', e => {
+  dragOrigin = undefined
   if (e.pointerType !== 'mouse') flock.point(-1000,0)
 })
 stage.addEventListener('pointerleave', () => flock.point(-1000,0))
 stage.addEventListener('click', e => {
-  if (e.target === stage && motion) release()
+  if (e.target === stage && motion && !dragged) release()
 })
 
 function notify(text: string) {
@@ -235,11 +255,35 @@ byId('native').onclick = async () => {
 
 async function openPage() {
   document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+  const shared = readDuet(location.hash)
+  if (location.hash === '#duet' || shared) {
+    stage.inert = true
+    flock.pause(true)
+    ocean.move(false)
+    void setSound(false)
+    void duet.show(shared,sound,!motion)
+    return
+  }
+  const returning = stage.inert
+  const carry = returning ? duet.hide() : undefined
+  if (returning) {
+    stage.inert = false
+    flock.pause(false)
+    ocean.move(motion)
+    if (sound) void setSound(true).catch(() => {})
+  }
   const next = decodeMessage(location.hash)
   await setDark(new URLSearchParams(location.search).has('night'))
   if (location.hash && !next) notify(tr('Invalid flight link','Enlace de vuelo inválido'))
   route(next ? location.hash : '')
-  display(next,!!next)
+  display(next,!!next && !carry)
+  if (returning) {
+    byId('join').focus({preventScroll:true})
+    if (carry && motion) {
+      flock.carry(unpack(carry))
+      release()
+    }
+  }
 }
 
 window.addEventListener('popstate', openPage)

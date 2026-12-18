@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Guillermo Ramos — [[Software Developer|Desarrollador de software]]</title>
-  <meta name="description" content="[[A sky you can write in. Scatter a flock, draw a shape and send it to someone. An interactive work by Guillermo Ramos, software developer.|Un cielo en el que puedes escribir. Suelta una bandada, dibuja y envíale tu vuelo a alguien. Una obra interactiva de Guillermo Ramos, desarrollador de software.]]">
+  <meta name="description" content="[[Fly with someone who left before you arrived. Turn two movements into music, then leave yours for the next visitor. An interactive sky by Guillermo Ramos.|Vuela con alguien que se fue antes de que llegaras. Convierte dos movimientos en música y deja el tuyo a la siguiente persona. Un cielo interactivo de Guillermo Ramos.]]">
   <meta name="theme-color" content="#777eac">
   <link rel="canonical" href="https://guillermoramos.dev{{path}}">
   <link rel="alternate" hreflang="en" href="https://guillermoramos.dev/">
@@ -12,7 +12,7 @@
   <link rel="alternate" hreflang="x-default" href="https://guillermoramos.dev/">
   <meta property="og:title" content="Guillermo Ramos — [[Software Developer|Desarrollador de software]]">
   <meta property="og:type" content="website">
-  <meta property="og:description" content="[[Write in the sky.|Escribe en el cielo.]]">
+  <meta property="og:description" content="[[Fly with someone who left before you arrived.|Vuela con alguien que se fue antes de que llegaras.]]">
   <meta property="og:url" content="https://guillermoramos.dev{{path}}">
   <meta property="og:image" content="https://guillermoramos.dev/flight.jpg">
   <meta property="og:image:alt" content="[[A flock spelling out Guillermo Ramos over an ocean at sunset.|Una bandada forma el nombre Guillermo Ramos sobre el mar al atardecer.]]">
@@ -49,6 +49,10 @@
         <button id="share" class="solid" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4m-4-4v12M7 10H4v11h16V10h-3"/></svg>
           [[Share|Compartir]]
+        </button>
+        <button id="join" class="solid">
+          <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M1 8C7 8 9 19 15 19S23 9 25 6M1 16C7 16 9 5 15 5S23 15 25 18"/></svg>
+          <span>[[Fly a duet|Vuela a dúo]]</span>
         </button>
         <button id="create" class="solid">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18c8-4 15-16 11-16s-9 20-4 18c2-.8 5-9 5-5s2 4 3 2c1-2 3-3 5-2"/></svg>
@@ -107,7 +111,7 @@
     <dialog id="profile" aria-labelledby="name">
       <button class="close" aria-label="[[Close|Cerrar]]"></button>
       <h2 id="name">Guillermo Ramos</h2>
-      <p>[[I write software. Here, every bird beats its own wings.<br>Your drawing fits inside a link.|Escribo software. Aquí, cada ave aletea a su ritmo.<br>Tu dibujo cabe dentro de un enlace.]]</p>
+      <p>[[I build software. In this sky, two strangers can<br>make music without meeting.|Desarrollo software. En este cielo, dos personas<br>pueden hacer música sin conocerse.]]</p>
       <div class="mail">
         <a href="mailto:contact@guillermoramos.dev">contact@guillermoramos.dev</a>
         <button id="email" aria-label="[[Copy email|Copiar correo]]"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16H3V3h12v1"/></svg></button>
@@ -121,5 +125,48 @@
     </dialog>
     <p id="status" role="status"></p>
   </div>
+  <section id="duet" hidden aria-label="[[Duet|Dúo]]">
+    <div class="duet-head">
+      <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg> Guillermo Ramos</button>
+      <button id="listen" aria-pressed="false"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 9v6M8 4v16M14 7v10M20 3v18M26 10v4"/></svg><span>[[Sound off|Sin sonido]]</span></button>
+    </div>
+    <div id="pair">
+      <div id="field" role="button" tabindex="0" aria-label="[[Drag to fly. Use Enter and steer with arrow keys.|Arrastra para volar. Usa Intro y las flechas para dirigirte.]]">
+        <canvas id="ink" aria-hidden="true"></canvas>
+        <canvas id="guide" aria-hidden="true"></canvas>
+      </div>
+      <div id="score">
+        <div id="lineage"></div>
+        <h2 id="movement" tabindex="-1">[[Duet|Dúo]]</h2>
+        <p id="instructions"></p>
+        <div id="playback" hidden>
+          <div id="beats" aria-hidden="true"></div>
+          <button id="abort">[[Stop|Detener]]</button>
+        </div>
+        <div id="performance">
+          <button id="perform" class="solid">[[Take flight|Empezar]]</button>
+          <button id="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>[[Replay|Repetir]]</button>
+        </div>
+        <p id="permission" hidden>[[Publish both paths here. The next visitor will fly with yours.|Publica ambas rutas aquí. Quien llegue después volará con la tuya.]]</p>
+        <button id="answer" hidden></button>
+      </div>
+    </div>
+    <div class="duet-foot">
+      <button id="browse" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h6v6H2zM14 5h6v6h-6zM2 16h6m6 0h6M2 20h5m7 0h5"/></svg>[[Recent flights|Vuelos recientes]]</button>
+      <button id="redo" hidden>[[Try again|Otro intento]]</button>
+      <div id="keeps" hidden>
+        <button id="poster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v5h16v-5M12 3v12m-5-5 5 5 5-5"/></svg>[[Save print|Guardar imagen]]</button>
+        <button id="replayLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-8 2-2 2a4 4 0 0 0 6 6l3-3m-4-8 3-3a4 4 0 0 1 6 6l-2 2"/></svg>[[Copy link|Copiar enlace]]</button>
+      </div>
+      <span id="hint">[[Move your hand or use the arrow keys|Mueve la mano o usa las flechas]]</span>
+    </div>
+    <div id="feedback" role="status"></div>
+    <input id="replayAddress" hidden readonly aria-label="[[Link|Enlace]]">
+    <dialog id="archive" aria-labelledby="archiveTitle">
+      <button class="close" aria-label="[[Close|Cerrar]]"></button>
+      <h2 id="archiveTitle">[[Recent flights|Vuelos recientes]]</h2>
+      <div id="shelf"></div>
+    </dialog>
+  </section>
 </body>
 </html>

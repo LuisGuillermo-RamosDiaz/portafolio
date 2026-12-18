@@ -1,3 +1,5 @@
+@import './duet.css';
+
 @font-face {
   font-family: Figtree;
   font-weight: 300 900;
@@ -95,7 +97,17 @@ a:active, button:active { transform: scale(.96) }
 header { transition: color 1s }
 .brand span { display: none }
 .custom .brand span { display: inline; font-weight: 680 }
-.custom #create { background: transparent; color: var(--ink); padding-inline: .85em }
+.custom #join { display: none }
+#actions #create { background: transparent; color: var(--ink); padding-inline: .85em; font-weight:640 }
+#actions #create:hover { background: #ffffff26 }
+@media (max-width:440px) {
+  #actions { gap: 3px !important }
+  #actions button { padding-inline: .95em; font-size: clamp(.8rem,3.82vw,.97rem) }
+  #actions #create { padding-inline: .45em }
+}
+@media (max-width:365px) {
+  #actions #create svg { display:none }
+}
 .custom #create svg { width: 1.3em }
 #birds.flying ~ main #role { opacity: 0 }
 #birds.flying ~ main #actions { opacity: 0 }
