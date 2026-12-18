@@ -10,24 +10,30 @@ export function daylight(base: HTMLCanvasElement) {
     const local = document.createElement('canvas')
     local.id = 'scenery'
     local.setAttribute('aria-hidden', 'true')
-    try {
-      const paint = renderer(local)
-      base.after(local)
-      return {
-        get view() {
-          return local
-        },
-        render(state: Sky, waterOnly: boolean) {
-          if (local.width !== base.width || local.height !== base.height) {
-            local.width = base.width
-            local.height = base.height
-            waterOnly = false
-          }
-          paint(state, waterOnly)
-        },
+    let current = first
+    let last: Sky | undefined
+    renderer(local)
+      .then((paint) => {
+        current = paint
+        base.after(local)
+        view = local
+        if (last) frame(last, false)
+      })
+      .catch(() => local.remove())
+    function frame(state: Sky, waterOnly: boolean) {
+      if (local.width !== base.width || local.height !== base.height) {
+        local.width = base.width
+        local.height = base.height
+        waterOnly = false
       }
-    } catch {
-      local.remove()
+      last = state
+      current(state, waterOnly)
+    }
+    return {
+      get view() {
+        return view
+      },
+      render: frame,
     }
   }
   let worker: Worker | undefined
@@ -61,6 +67,7 @@ export function daylight(base: HTMLCanvasElement) {
       worker = new Worker('/sky-worker.js', { type: 'module' })
       worker.onerror = fallback
       worker.onmessage = ({ data }) => {
+        if (data === 'fallback') return fallback()
         if (data === 'painted' && front && first) {
           first = undefined
           front.style.opacity = '1'

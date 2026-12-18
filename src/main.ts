@@ -212,6 +212,21 @@ function appearance(instant = false) {
   stage.classList.toggle('night', dark || storm)
   stage.classList.toggle('storm', storm)
   orb.hidden = storm
+  orb.setAttribute(
+    'aria-label',
+    dark
+      ? tr(
+          'Move the moon with the arrow keys or press to switch skies',
+          'Mueve la luna con las flechas o pulsa para cambiar de cielo'
+        )
+      : tr(
+          'Lift the sun with the arrow keys or press to switch skies',
+          'Eleva el sol con las flechas o pulsa para cambiar de cielo'
+        )
+  )
+  orb.querySelector('span')!.textContent = dark
+    ? tr('Move the moon', 'Mueve la luna')
+    : tr('Lift the sun', 'Eleva el sol')
   ocean.setLight(dark, storm, instant)
   byId('storm').setAttribute('aria-pressed', String(storm))
   byId('storm').querySelector('span')!.textContent = storm

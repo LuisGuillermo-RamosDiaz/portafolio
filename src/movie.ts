@@ -43,7 +43,7 @@ export async function film(
     climate = document.createElement('canvas')
   coast.width = climate.width = width
   coast.height = climate.height = height
-  const paint = renderer(coast),
+  const paint = await renderer(coast),
     effects = weather(climate)
   const night = sky.dark || sky.storm || sky.y < 0.35
   const start = sky.time

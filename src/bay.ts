@@ -61,7 +61,7 @@ function volume(rand: () => number) {
   return Uint8Array.from(density, (x) => Math.min(255, x * 255))
 }
 
-export function renderer(canvas: Surface) {
+export async function renderer(canvas: Surface) {
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
@@ -69,6 +69,7 @@ export function renderer(canvas: Surface) {
     depth: false,
   })
   if (!gl) return software(canvas)
+  const completion = gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()!
   function use(type: number, source: string) {
     const s = gl!.createShader(type)!
@@ -86,19 +87,25 @@ export function renderer(canvas: Surface) {
   )
   use(gl.FRAGMENT_SHADER, horizon)
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)!)
   const pixels = new Uint8Array(256 * 256 * 4)
   const rand = randomSequence()
   for (let i = 0; i < pixels.length; i++) pixels[i] = rand() * 256
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-  gl.useProgram(program)
-  const loc = (key: string) => gl.getUniformLocation(program, key)
   gl.activeTexture(gl.TEXTURE1)
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 512, 0, gl.RED, gl.UNSIGNED_BYTE, volume(rand))
+  // A synchronous LINK_STATUS query can block other canvases sharing the GPU.
+  if (completion) {
+    while (!gl.isContextLost() && !gl.getProgramParameter(program, completion.COMPLETION_STATUS_KHR)) {
+      await new Promise((resolve) => setTimeout(resolve, 16))
+    }
+  }
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)!)
+  gl.useProgram(program)
+  const loc = (key: string) => gl.getUniformLocation(program, key)
   gl.uniform1i(loc('vapor'), 1)
   gl.uniform1i(loc('octaves'), 6)
   const res = loc('resolution'),
