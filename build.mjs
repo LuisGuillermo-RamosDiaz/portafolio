@@ -1,5 +1,17 @@
 import { build, context } from 'esbuild'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// A build host can restore output from an older revision. Start with a clean
+// generated directory and never follow a replacement link outside this repo.
+const root = await realpath(dirname(fileURLToPath(import.meta.url)))
+const dist = join(root,'dist')
+await mkdir(dist,{recursive:true})
+if (await realpath(dist) !== dist || await realpath('.') !== root) {
+  throw Error('Expected the local dist directory at the repository root.')
+}
+await rm(dist,{recursive:true,force:true})
 
 await mkdir('dist/es', { recursive: true })
 await cp('static','dist',{ recursive: true })

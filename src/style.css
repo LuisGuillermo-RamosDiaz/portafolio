@@ -84,6 +84,29 @@ a:active, button:active { transform: scale(.96) }
   cursor:grab;
 }
 #orb:active { cursor:grabbing }
+#orb span {
+  position:absolute;
+  left:calc(100% + 5px);
+  color:#221626;
+  width:max-content;
+  font-size:clamp(.81rem,1vw,1rem);
+  font-weight:660;
+  pointer-events:none;
+  opacity:0;
+  transform:translateX(-4px);
+  transition:opacity .3s,transform .3s;
+}
+#stage:not(.night) #orb:not(.raised):is(:hover,:focus-visible) span { opacity:1; transform:none }
+@media (max-height:560px) { #orb span { display:none } }
+@media (pointer:coarse) and (min-height: 600px) {
+  body.ready:not(.still) #stage:not(.night,.custom) #orb:not(.raised) span {
+    animation: invite 4.8s 2.5s both;
+  }
+}
+@keyframes invite {
+  0%,100% { opacity:0; transform:translateX(-4px) }
+  20%,74% { opacity:1; transform:none }
+}
 #orb:not(.raised)::after {
   content:"";
   position:absolute;
