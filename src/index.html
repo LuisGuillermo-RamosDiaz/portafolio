@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Guillermo Ramos — [[Software Developer|Desarrollador de software]]</title>
+  <meta name="description" content="[[A sky you can write in. Scatter a flock, draw a shape and send it to someone. An interactive work by Guillermo Ramos, software developer.|Un cielo en el que puedes escribir. Suelta una bandada, dibuja y envíale tu vuelo a alguien. Una obra interactiva de Guillermo Ramos, desarrollador de software.]]">
+  <meta name="theme-color" content="#777eac">
+  <link rel="canonical" href="https://guillermoramos.dev{{path}}">
+  <link rel="alternate" hreflang="en" href="https://guillermoramos.dev/">
+  <link rel="alternate" hreflang="es" href="https://guillermoramos.dev/es/">
+  <link rel="alternate" hreflang="x-default" href="https://guillermoramos.dev/">
+  <meta property="og:title" content="Guillermo Ramos — [[Software Developer|Desarrollador de software]]">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="[[Write in the sky.|Escribe en el cielo.]]">
+  <meta property="og:url" content="https://guillermoramos.dev{{path}}">
+  <meta property="og:image" content="https://guillermoramos.dev/flight.jpg">
+  <meta property="og:image:alt" content="[[A flock spelling out Guillermo Ramos over an ocean at sunset.|Una bandada forma el nombre Guillermo Ramos sobre el mar al atardecer.]]">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/swift.svg">
+  <link rel="preload" href="/pacific.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link href="/style.css" rel="stylesheet">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <div id="stage">
+    <img src="/pacific.webp" alt="" fetchpriority="high" id="sky">
+    <img id="night" alt="">
+    <canvas id="water" aria-hidden="true"></canvas>
+    <canvas id="birds" aria-hidden="true"></canvas>
+    <header>
+      <a class="brand" href="{{path}}" aria-label="Guillermo Ramos"><img src="/swift.svg" width="52" height="38" alt=""><span>Guillermo Ramos</span></a>
+      <nav>
+        <a id="language" href="[[/es/|/]]" lang="[[es|en]]" aria-label="[[ES · Español|EN · English]]">[[ES|EN]]</a>
+        <button id="theme" class="js" aria-label="[[Night sky|Cielo nocturno]]" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11ZM17 3v5m-2.5-2.5h5"/></svg>
+        </button>
+        <a id="contact" href="mailto:contact@guillermoramos.dev">[[Contact|Contacto]]
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5H5m14 0v14"/></svg>
+        </a>
+      </nav>
+    </header>
+    <main>
+      <h1>Guillermo Ramos</h1>
+      <p id="role">[[Software Developer|Desarrollador de software]]</p>
+      <div id="actions" class="js">
+        <button id="share" class="solid" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4m-4-4v12M7 10H4v11h16V10h-3"/></svg>
+          [[Share|Compartir]]
+        </button>
+        <button id="create" class="solid">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18c8-4 15-16 11-16s-9 20-4 18c2-.8 5-9 5-5s2 4 3 2c1-2 3-3 5-2"/></svg>
+          <span>[[Write in the sky|Escribe en el cielo]]</span>
+        </button>
+      </div>
+      <p id="artwork" class="sr-only" aria-live="polite"></p>
+    </main>
+    <footer class="js">
+      <button id="sound" aria-pressed="false">
+        <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 9v6M8 4v16M14 7v10M20 3v18M26 10v4"/></svg>
+        <span>[[Sound off|Sin sonido]]</span>
+      </button>
+      <button id="motion" aria-label="[[Pause motion|Pausar movimiento]]">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg>
+      </button>
+      <button id="release">[[Release flock|Soltar aves]]
+        <svg viewBox="0 0 30 24" aria-hidden="true"><path d="M1 9q6-1 9 5q3-7 9-7M15 4q4 0 6 3q2-5 8-5M13 18q4-1 7 3q1-5 6-6"/></svg>
+      </button>
+    </footer>
+    <dialog id="studio" aria-labelledby="studioTitle">
+      <h2 class="sr-only" id="studioTitle">[[Write in the sky|Escribe en el cielo]]</h2>
+      <button class="close" aria-label="[[Close|Cerrar]]"></button>
+      <div class="modes">
+        <button id="type" aria-pressed="true">[[Type|Texto]]</button>
+        <button id="draw" aria-pressed="false">[[Draw|Dibujo]]</button>
+      </div>
+      <form id="compose">
+        <div id="writer">
+          <input id="words" autocomplete="off" spellcheck="false" aria-label="[[Your message|Tu mensaje]]" placeholder="[[Your words|Tus palabras]]" aria-describedby="counter">
+          <span id="counter"></span>
+        </div>
+        <div id="sketch" hidden>
+          <canvas id="paper" width="1600" height="800" aria-label="[[Drawing area|Área de dibujo]]"></canvas>
+          <span id="prompt">[[Draw here|Dibuja aquí]]</span>
+          <button id="undo" type="button">[[Undo|Deshacer]]</button>
+        </div>
+        <button class="solid" id="send" disabled>[[Let it fly|Hazlo volar]]
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10 22 2l-8 20-3-9ZM11 13 22 2"/></svg>
+        </button>
+        <p class="tip">[[You'll get a link to send to someone.|Recibirás un enlace para compartirlo.]]</p>
+      </form>
+    </dialog>
+    <dialog id="sharing" aria-labelledby="shareTitle">
+      <button class="close" aria-label="[[Close|Cerrar]]"></button>
+      <h2 id="shareTitle">[[Send this sky|Envía este cielo]]</h2>
+      <p>[[Anyone with the link can replay your flight.|Quien tenga el enlace podrá ver tu vuelo.]]</p>
+      <div class="links">
+        <button id="copy" class="solid">[[Copy link|Copiar enlace]]</button>
+        <button id="native" hidden>[[Share via…|Compartir por…]]</button>
+        <button id="save">[[Save image|Guardar imagen]]</button>
+        <button id="movie" hidden>[[Save video|Guardar video]]</button>
+      </div>
+      <input id="address" readonly hidden aria-label="[[Link|Enlace]]">
+    </dialog>
+    <dialog id="profile" aria-labelledby="name">
+      <button class="close" aria-label="[[Close|Cerrar]]"></button>
+      <h2 id="name">Guillermo Ramos</h2>
+      <p>[[I write software. Here, every bird beats its own wings.<br>Your drawing fits inside a link.|Escribo software. Aquí, cada ave aletea a su ritmo.<br>Tu dibujo cabe dentro de un enlace.]]</p>
+      <div class="mail">
+        <a href="mailto:contact@guillermoramos.dev">contact@guillermoramos.dev</a>
+        <button id="email" aria-label="[[Copy email|Copiar correo]]"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16H3V3h12v1"/></svg></button>
+      </div>
+      <div class="links">
+        <a href="https://www.linkedin.com/in/guillermo-ramos-dev/">LinkedIn</a>
+        <a href="https://github.com/LuisGuillermo-RamosDiaz">GitHub</a>
+        <a href="https://github.com/LuisGuillermo-RamosDiaz/portafolio">[[Source code|Código fuente]]</a>
+        <button id="shareSite">[[Share this sky|Compartir este cielo]]</button>
+      </div>
+    </dialog>
+    <p id="status" role="status"></p>
+  </div>
+</body>
+</html>

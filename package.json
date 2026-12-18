@@ -1,20 +1,18 @@
 {
-  "name": "portafolio-guillermo-ramos",
-  "private": true,
-  "version": "2.0.0",
+  "name": "guillermo-ramos",
+  "version": "3.0.0",
   "type": "module",
+  "private": true,
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-helmet-async": "^2.0.5"
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "dev": "node build.mjs --serve"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.5.2",
-    "vite": "^6.3.2"
+    "esbuild": "^0.27.3",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "mediabunny": "1.66.8"
   }
 }
