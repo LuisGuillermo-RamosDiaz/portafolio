@@ -1,0 +1,366 @@
+@font-face {
+  font-family: Figtree;
+  font-weight: 300 900;
+  src: url(/fonts/figtree.woff2) format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  src: url(/fonts/manrope.woff2) format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --ink: #0f1424;
+  --paper: #fff9f4;
+  --edge: clamp(20px, 3.6vw, 96px);
+  --bottom: max(env(safe-area-inset-bottom), clamp(18px, 4.6svh, 72px));
+  color: var(--ink);
+  background: #24273b;
+  font: 560 16px/1.3 Figtree, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* { box-sizing: border-box }
+body, h1, p { margin: 0 }
+svg {
+  width: 1.25em;
+  height: 1.25em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+::selection { color: var(--paper); background: var(--ink) }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 5px }
+button, a, input { font: inherit; color: inherit }
+a, button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .65em;
+  background: none;
+  border: 0;
+  text-decoration: none;
+  padding: 0;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+  transition: transform .22s ease, background .22s ease, color .22s ease;
+}
+a:active, button:active { transform: scale(.96) }
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  height: 100dvh;
+  min-height: 340px;
+  background: #f8b19a;
+  isolation: isolate;
+  touch-action: pinch-zoom;
+  overflow: hidden;
+}
+#sky, #night, #birds {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -2;
+}
+#sky, #night { object-fit: fill }
+#night { opacity: 0; transition: opacity 1.15s }
+#water {
+  position: absolute;
+  z-index: -2;
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  height: 15%;
+  pointer-events: none;
+}
+#birds, .brand img { transition: filter 1.1s, opacity .45s }
+.night { --paper: #0f1424; --ink: #eff6ff; color: var(--ink) }
+.night #night { opacity: 1 }
+.night #birds, .night .brand img { filter: invert(1) }
+#theme { margin-inline: -.5em .3em }
+#theme svg { width: 1.4em; height: 1.4em }
+.night #theme svg { transform: rotate(150deg) }
+#theme svg { transition: transform .9s }
+header { transition: color 1s }
+.brand span { display: none }
+.custom .brand span { display: inline; font-weight: 680 }
+.custom #create { background: transparent; color: var(--ink); padding-inline: .85em }
+.custom #create svg { width: 1.3em }
+#birds.flying ~ main #role { opacity: 0 }
+#birds.flying ~ main #actions { opacity: 0 }
+#actions { transition: opacity .48s }
+#birds.flying ~ main #actions:focus-within, #birds.flying ~ main #actions:hover { opacity: 1 }
+#stage:has(dialog[open]) #birds { opacity: 0; transition: none }
+#studio .tip { font-size: .95rem; margin: 1rem auto 0 }
+#stage:has(dialog[open]) :is(main,header,footer) { visibility: hidden }
+#stage:has(#sharing[open]) #birds { opacity: 1 }
+#stage::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  z-index: -1;
+  background: linear-gradient(transparent 83%, rgba(11,14,29,.73));
+}
+#birds { z-index: -1 }
+header, footer {
+  position: absolute;
+  inset-inline: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(.95rem, 1.08vw, 1.2rem);
+  font-weight: 640;
+  letter-spacing: -.02em;
+}
+header { top: max(env(safe-area-inset-top), 4svh) }
+nav { display: flex; align-items: center; gap: clamp(10px,1.3vw,26px) }
+#language { font-size: .91em }
+#motion { position: absolute; left: calc(50% - 22px) }
+#motion svg { width: 1.23em; height: 1.23em }
+#motion:hover { opacity: .75 }
+#contact { gap: .4em }
+#contact svg { width: 1.15em; transition: transform .28s }
+#contact:hover svg { transform: translate(3px,-3px) }
+.brand img { width: clamp(44px,4.2vw,84px); height: auto }
+.brand:hover { transform: translateY(-3px) rotate(-6deg) }
+h1, #role, #actions, #status {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+}
+h1 {
+  top: 40.5%;
+  transform: translateY(-50%);
+  font-size: min(10vw, 18vh);
+  font-weight: 770;
+  line-height: .94;
+  letter-spacing: -.04em;
+}
+#birds.painted ~ main h1, .custom h1 {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#role {
+  top: var(--role,55%);
+  font-size: clamp(15px,1.35vw,24px);
+  letter-spacing: -.015em;
+  font-weight: 570;
+  transition: opacity .35s;
+}
+#actions {
+  top: 70%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+#actions button { pointer-events: auto }
+.solid {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 40px;
+  font-size: clamp(.98rem, 1.13vw, 1.25rem);
+  letter-spacing: -.015em;
+  padding: .94em 1.52em;
+  font-weight: 560;
+}
+.solid svg { width: 1.45em; height: 1.45em; stroke-width: 1.65 }
+.solid:focus-visible { outline-color: var(--ink) }
+@media (hover:hover) {
+  .solid:not(:disabled):hover { transform: translateY(-3px); background: #282d44 }
+  .night .solid:not(:disabled):hover { background: #c2e6ff }
+  footer button:hover { transform: translateY(-2px) }
+}
+footer { bottom: var(--bottom); color: #fff9f4; font-weight: 510 }
+footer svg { width: 1.52em; height: 1.52em; stroke-width: 1.7 }
+#sound svg { margin-right: 2px }
+#release svg { width: 1.88em }
+#status, .notice { bottom: 13.5%; font-size: .95rem }
+#status:not(:empty), .notice:not(:empty) {
+  width: max-content;
+  max-width: 94%;
+  left: 50%;
+  transform: translateX(-50%);
+  position: absolute;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 20px;
+  padding: .55em 1em;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0 4vw;
+  border: 0;
+  text-align: center;
+  color: var(--ink);
+  background: transparent;
+  overflow: auto;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding-block: 75px max(22vh,90px);
+}
+dialog::backdrop { background: transparent }
+.close {
+  position: absolute;
+  right: var(--edge);
+  top: max(15px,4svh,env(safe-area-inset-top));
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+.close::before, .close::after {
+  content: "";
+  position: absolute;
+  width: 19px;
+  height: 1.75px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.close::after { transform: rotate(-45deg) }
+.close:hover { transform: rotate(90deg) }
+.modes, .links, .mail { display: flex; align-items: center; justify-content: center; gap: 2em }
+.modes { gap: .55em; font-size: 1.1rem }
+.modes button { padding-inline: 1.1em; border-radius: 30px }
+.modes [aria-pressed=true] { outline: 1.4px solid }
+form { width: min(100%, 1060px) }
+#writer { margin: clamp(30px, 7vh, 86px) auto }
+input {
+  background: none;
+  padding: .1em 0;
+  border: 0;
+  width: 100%;
+  text-align: center;
+}
+#words {
+  font: 710 clamp(28px, 8vw, 102px)/1.3 Manrope, sans-serif;
+  letter-spacing: -.04em;
+  caret-color: var(--ink);
+}
+#words::placeholder { color: currentColor; opacity: .63 }
+#words:focus-visible { outline: 0 }
+#counter { display: block; margin-top: .7em; font-variant-numeric: tabular-nums }
+button:disabled { opacity: .48; cursor: default; transform: none !important }
+#sketch {
+  width: min(100%, 69vh, 790px);
+  margin: 3vh auto 56px;
+  position: relative;
+}
+#paper {
+  width: 100%;
+  display: block;
+  aspect-ratio: 2;
+  border-radius: 16px;
+  outline: 1px dashed currentColor;
+  touch-action: none;
+  cursor: crosshair;
+}
+#prompt { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none }
+#undo { position: absolute; right: 0; bottom: -46px }
+h2 {
+  margin: 0;
+  font: 740 clamp(2.3rem, 7.2vw, 7.3rem)/1.08 Manrope, sans-serif;
+  letter-spacing: -.04em;
+}
+dialog p { margin: 1.15em 0 2em; font-size: clamp(1rem,1.5vw,1.4rem) }
+.mail { gap: .35em; font-size: clamp(1rem,3.7vw,2.3rem); margin: 2vh 0 }
+.mail svg { width: .92em }
+.mail a, .links a, .links button:not(.solid) { text-decoration: underline; text-underline-offset: .28em }
+.links { flex-wrap: wrap; gap: .2em clamp(16px, 3vw, 40px) }
+#sharing[open] {
+  justify-content: flex-start;
+  padding: 0 14px;
+  top: 57%;
+  margin: 0;
+  height: 43%;
+}
+#sharing .close { position: fixed }
+#sharing::backdrop { background: transparent }
+#sharing h2 { font-size: clamp(1.35rem,2.4vw,2.3rem) }
+#sharing p { font-size: 1rem; margin: .55em 0 1.25em }
+#sharing .notice { bottom: 9% }
+#movie { min-width: 6em }
+#movie:disabled { opacity: .95 }
+@media (min-width:601px) and (min-height:571px) {
+  #sharing[open] { top: 60%; height: 40% }
+  #sharing p { margin-bottom: .65rem }
+  #sharing .links { gap: 1.4em }
+}
+@media (max-height:620px) {
+  #studio .tip { font-size: .83rem; margin-top: 5px }
+}
+@media (max-height:440px) {
+  #studio .tip { display: none }
+}
+#address { width: min(450px, 95%); margin-top: 8px; background: var(--paper); padding: 6px }
+@media (max-width: 600px), (max-height: 570px) {
+  #sharing[open] { top: 0; height: 100%; justify-content: safe center; padding-block: 70px 20vh }
+  #stage:has(#sharing[open]) #birds { opacity: 0 }
+  .custom .brand span { font-size: .9rem }
+}
+@media (max-height: 530px) {
+  dialog[open] { padding-block: 18px 15vh }
+  #writer { margin: 2.6vh auto }
+  #words { font-size: min(9vh,8vw) }
+  #sketch { width: min(78%, 70vh); margin-block: 2.5vh }
+  #undo { right: -60px; bottom: 0 }
+  .mail { margin: 0 }
+  dialog p { margin: .5em auto }
+  h2 { font-size: 2rem }
+}
+@media (max-width: 520px) {
+  .custom .brand { gap: 5px }
+  .custom .brand img { width: 31px }
+  .custom .brand span { width: 70px; line-height: 1.08 }
+  .links { font-size: .94rem }
+}
+.still *, .still *::before, .still *::after { transition: none !important }
+body:not(.ready) .js, [hidden] { display: none !important }
+@media (max-aspect-ratio: 6/5) {
+  #sky { object-fit: cover; object-position: 52% center }
+  #night { object-fit: cover; object-position: 50% center }
+  h1 { font-size: 18.5vw }
+}
+@media (max-width: 600px) {
+  header { top: max(20px, env(safe-area-inset-top)) }
+  footer { font-size: .9rem }
+  #theme { margin-inline: -.75em 0 }
+  #role { font-size: 1rem }
+  .solid { padding: .9em 1.36em }
+}
+@media (max-height: 540px) {
+  header { top: 9px }
+  footer { bottom: max(env(safe-area-inset-bottom),5px) }
+  #actions { top: 72% }
+  .solid { padding: .55em 1.2em; font-size: .9rem }
+  #role { font-size: .9rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important }
+}
