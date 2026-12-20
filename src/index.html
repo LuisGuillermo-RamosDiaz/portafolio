@@ -17,7 +17,7 @@
   <meta property="og:image" content="https://guillermoramos.dev/flight.jpg">
   <meta property="og:image:alt" content="[[A flock spelling out Guillermo Ramos over an ocean at sunset.|Una bandada forma el nombre Guillermo Ramos sobre el mar al atardecer.]]">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="/swift.svg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
   <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
@@ -32,6 +32,17 @@
     <canvas id="birds" aria-hidden="true"></canvas>
     <header>
       <a class="brand" href="{{path}}" aria-label="Guillermo Ramos"><img src="/swift.svg" width="52" height="38" alt=""><span>Guillermo Ramos</span></a>
+      <div id="timepiece" class="js">
+        <button id="clock" aria-expanded="false" aria-controls="dial" title="[[Change the hour in Mazatlán|Cambiar la hora en Mazatlán]]">
+          <span id="zone">MZT</span> <time></time><span class="sr-only">[[Change the hour in Mazatlán|Cambiar la hora en Mazatlán]]</span>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4 6 8 10 4"/></svg>
+        </button>
+        <div id="dial" hidden>
+          <div><span id="phase"></span><button id="now">[[Now|Ahora]]</button></div>
+          <input id="hour" type="range" min="0" max="1439" step="1" aria-label="[[Time of day in Mazatlán|Hora del día en Mazatlán]]">
+          <div class="moments"><button data-moment="rise">[[Dawn|Alba]]</button><button data-moment="noon">[[Noon|Mediodía]]</button><button data-moment="set">[[Sunset|Ocaso]]</button><button data-moment="night">[[Night|Noche]]</button></div>
+        </div>
+      </div>
       <nav>
         <button id="pass" hidden aria-label="[[Share your flight|Compartir tu vuelo]]">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7 4-4 4 4m-4-4v12M7 10H4v11h16V10h-3"/></svg>

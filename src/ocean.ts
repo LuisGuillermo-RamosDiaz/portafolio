@@ -1,3 +1,5 @@
+import type { Light } from './light'
+import type { Hour } from './hours'
 import { initial, type Sky } from './bay'
 import { daylight } from './daylight'
 import { clamp, type Point } from './gestures'
@@ -8,10 +10,11 @@ export function sea(
   canvas: HTMLCanvasElement,
   climate: HTMLCanvasElement,
   orb: HTMLElement,
-  impact: (x: number) => void
+  impact: (x: number) => void,
+  light: Light
 ) {
   const sky = initial()
-  const bay = daylight(canvas)
+  const bay = daylight(canvas, light)
   const effects = weather(climate)
   let moving = true,
     dim = 0,
@@ -44,9 +47,14 @@ export function sea(
     orb.style.left = sky.x * 100 + '%'
     orb.style.top = sky.y * 100 + '%'
   }
+  let hour: Hour | undefined
   function rest() {
     sky.x = 0.5 + (canvas.width > canvas.height ? 0.022 : 0.008) * (1 - dim)
     sky.y = dim ? 0.811 : 0.823
+    if (hour) {
+      sky.x = hour.x
+      sky.y = Math.max(hour.y, canvas.clientHeight < 530 ? 0.82 : 0.78)
+    }
     place()
   }
   function paintFrame(now: number, dt: number) {
@@ -55,10 +63,17 @@ export function sea(
     const ease = 1 - Math.exp(-dt * 3.65)
     const blend = (v: number, target: number) =>
       Math.abs(v - target) < 0.004 ? target : v + (target - v) * ease
-    const shifting = sky.storm !== wet || sky.dark !== dim || held
+    const shifting =
+      sky.storm !== wet ||
+      sky.dark !== dim ||
+      held ||
+      sky.day !== (hour?.day ?? 0) ||
+      sky.dawn !== (hour?.dawn ?? 0)
     if (!held) {
       sky.storm = blend(sky.storm, wet)
       sky.dark = blend(sky.dark, dim)
+      sky.day = blend(sky.day, hour?.day ?? 0)
+      sky.dawn = blend(sky.dawn, hour?.dawn ?? 0)
       sky.brightness = 1 - 0.81 * Math.sin(sky.dark * Math.PI)
     }
     if (wet && sky.storm > 0.52 && sky.time > next && !preview.length) trigger(0.2 + Math.random() * 0.6)
@@ -70,9 +85,7 @@ export function sea(
     const update = dirty || shifting || now - full > (wet ? 96 : 430) || (wet && t < 1.4)
     bay.render(sky, !update)
     if (update) full = now
-    if (wet || dim || shifting || writing || age < 1.7 || dirty) {
-      effects(sky, writing ? preview : stroke, writing ? 1 : wet ? 1 + Math.max(0, age) * 0.86 : age, !moving)
-    }
+    effects(sky, writing ? preview : stroke, writing ? 1 : wet ? 1 + Math.max(0, age) * 0.86 : age, !moving)
     dirty = false
   }
   function tick(now: number) {
@@ -106,14 +119,18 @@ export function sea(
   document.addEventListener('visibilitychange', start)
   return {
     refresh,
-    setLight(night: boolean, storm: boolean, instant = false) {
+    setLight(night: boolean, storm: boolean, instant = false, at?: Hour) {
+      hour = at
       held = false
       positioned = false
-      dim = Number(night)
+      dim = hour?.dark ?? Number(night)
       wet = Number(storm)
       rest()
       if (instant || !moving) {
         sky.dark = dim
+        sky.day = hour?.day ?? 0
+        sky.dawn = hour?.dawn ?? 0
+        sky.brightness = 1 - 0.81 * Math.sin(dim * Math.PI)
         sky.storm = wet
       }
       stroke = []
@@ -152,6 +169,9 @@ export function sea(
       preview = points
       dirty = true
     },
+    signal() {
+      if (moving) sky.signal = sky.time
+    },
     play(points: Point[]) {
       stroke = points
       preview = []
@@ -159,13 +179,23 @@ export function sea(
       if (wet && points.length) trigger(points[points.length - 1].x)
     },
     snapshot(): Sky {
-      return { ...sky, dark: dim, storm: wet, brightness: 1 }
+      return {
+        ...sky,
+        dark: dim,
+        storm: wet,
+        day: hour?.day ?? 0,
+        dawn: hour?.dawn ?? 0,
+        brightness: 1 - 0.81 * Math.sin(dim * Math.PI),
+      }
     },
     move(enabled: boolean) {
       moving = enabled
       if (!enabled) {
         sky.storm = wet
         sky.dark = dim
+        sky.day = hour?.day ?? 0
+        sky.dawn = hour?.dawn ?? 0
+        sky.brightness = 1 - 0.81 * Math.sin(dim * Math.PI)
         dirty = true
         if (loaded) paintFrame(performance.now(), 0)
       } else start()
@@ -177,9 +207,7 @@ export function sea(
       const context = photo.getContext('2d')!
       context.drawImage(bay.view, 0, 0, w, h)
       context.drawImage(climate, 0, 0, w, h)
-      if (dim || wet || sky.y < 0.35) context.filter = 'invert(1)'
       context.drawImage(flock, 0, 0)
-      context.filter = 'none'
       context.textAlign = 'center'
       context.fillStyle = '#fff'
       context.shadowColor = '#000'

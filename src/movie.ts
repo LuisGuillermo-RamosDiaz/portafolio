@@ -16,6 +16,7 @@ import type { Point } from './gestures'
 export async function film(
   message: Message,
   sky: Sky,
+  seed: number,
   path: Point[],
   portrait: boolean,
   signal: AbortSignal,
@@ -36,23 +37,22 @@ export async function film(
   })
   const source = new CanvasSource(scene, { codec: mp4 ? 'avc' : 'vp9', bitrate })
   output.addVideoTrack(source, { frameRate })
-  const flock = createFlock(birds, true)
+  const flock = createFlock(birds, true, seed)
   flock.form(message)
   flock.carry(path)
   const coast = document.createElement('canvas'),
     climate = document.createElement('canvas')
   coast.width = climate.width = width
   coast.height = climate.height = height
-  const paint = await renderer(coast),
+  const paint = await renderer(coast, flock.light, true),
     effects = weather(climate)
-  const night = sky.dark || sky.storm || sky.y < 0.35
   const start = sky.time
+  sky.signal = start + 0.8
   await output.start()
   try {
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted()
       const seconds = i / frameRate
-      flock.sample(seconds)
       sky.time = start + seconds
       sky.age += 1 / frameRate
       const first = seconds - 0.8
@@ -62,14 +62,12 @@ export async function film(
         sky.boltX = last >= 0 ? 0.27 : (path.at(-1)?.x ?? 0.72)
       }
       paint(sky, !sky.storm && i % 6 !== 0)
+      flock.sample(seconds)
       const phase = first < 0 ? 3 : sky.storm ? 1 + first * 0.56 : first / 1.46
       effects(sky, path, phase)
       ctx.drawImage(coast, 0, 0)
       ctx.drawImage(climate, 0, 0)
-      ctx.save()
-      if (night) ctx.filter = 'invert(1)'
       ctx.drawImage(birds, 0, 0)
-      ctx.restore()
       ctx.save()
       ctx.textAlign = 'center'
       ctx.fillStyle = '#fff'

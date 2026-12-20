@@ -46,8 +46,8 @@ export function livePainter(canvas: HTMLCanvasElement): Painter {
       surface ??= canvas.getContext('bitmaprenderer') ?? canvas.getContext('2d')!
       if ('transferFromImageBitmap' in surface) surface.transferFromImageBitmap(image)
       else {
-        surface.clearRect(0,0,canvas.width,canvas.height)
-        surface.drawImage(image,0,0)
+        surface.clearRect(0, 0, canvas.width, canvas.height)
+        surface.drawImage(image, 0, 0)
       }
       canvas.classList.add('painted')
     }
@@ -62,30 +62,34 @@ export function livePainter(canvas: HTMLCanvasElement): Painter {
     if (surface) {
       const local = document.createElement('canvas')
       const paint = createPainter(local)
-      fallback = (birds,count,w,h) => {
+      fallback = (birds, count, w, h) => {
         if (local.width !== canvas.width || local.height !== canvas.height) {
           local.width = canvas.width
           local.height = canvas.height
         }
-        paint(birds,count,w,h)
+        paint(birds, count, w, h)
         if (surface && 'transferFromImageBitmap' in surface) {
-          createImageBitmap(local).then(image => (surface as ImageBitmapRenderingContext).transferFromImageBitmap(image))
+          createImageBitmap(local).then((image) =>
+            (surface as ImageBitmapRenderingContext).transferFromImageBitmap(image)
+          )
         } else if (surface) {
-          surface.clearRect(0,0,canvas.width,canvas.height)
-          surface.drawImage(local,0,0)
+          surface.clearRect(0, 0, canvas.width, canvas.height)
+          surface.drawImage(local, 0, 0)
         }
       }
     } else {
       fallback = createPainter(canvas)
     }
-    if (latest) fallback(latest.birds,latest.count,latest.width,latest.height)
+    if (latest) fallback(latest.birds, latest.count, latest.width, latest.height)
     canvas.classList.add('painted')
   }
 
-  return (birds,count,width,height) => {
-    if (fallback) return fallback(birds,count,width,height)
-    latest = { birds, count, width, height, pixelsX:canvas.width, pixelsY:canvas.height }
+  const draw: Painter = (birds, count, width, height) => {
+    if (fallback) return fallback(birds, count, width, height)
+    latest = { birds, count, width, height, pixelsX: canvas.width, pixelsY: canvas.height }
     revision++
     if (!pending) post()
   }
+  draw.busy = () => !fallback && pending
+  return draw
 }

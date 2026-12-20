@@ -1,7 +1,10 @@
+import { Choreography } from './choreography'
+import { Illumination } from './light'
 import { createPainter, stride } from './wings'
 import { livePainter } from './renderer'
 import { layout, randomSequence, swift } from './formation'
 import type { Message } from './keepsake'
+import { Draft } from './draft'
 import { Current } from './wake'
 import { at, type Point } from './gestures'
 
@@ -50,7 +53,12 @@ function passingBirds(data: Float32Array, offset: number, w: number, h: number, 
   return count + 9
 }
 
-export function createFlock(canvas: HTMLCanvasElement, offline = false) {
+export function createFlock(
+  canvas: HTMLCanvasElement,
+  offline = false,
+  initialSeed = Math.floor(Math.random() * 0x1000000)
+) {
+  const light = new Illumination()
   let paint = offline ? createPainter(canvas) : livePainter(canvas)
   let width = 1,
     height = 1
@@ -60,18 +68,25 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
   let scatter: Float32Array
   let clock = 0
   let launch = -10
+  let entrance = -10
+  let sequence = initialSeed
+  let flightSeed = sequence
+  let pattern = new Choreography(flightSeed)
   let previous = 0
   let frame = 0
   let paused = false
   let pointerX = -1000,
     pointerY = -1000
   let intensity = 1
-  let caption = 0
+  let draft: Draft
+  let caption = 0,
+    halfWidth = 0,
+    halfHeight = 0
+  let flowTime = 0
   let emblem = new Float32Array(0)
   let trace: Point[] | undefined
   let gesture = new Float32Array(0)
   let turning = 0,
-    gust = 0,
     lastX = -1,
     lastY = -1,
     activeUntil = -1
@@ -79,21 +94,23 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
 
   function lift(dt: number) {
     if (!dt || offline) return
+    draft.advance(pointerX, pointerY, dt, min(width * 0.18, height * 0.14))
     if (pointerX >= 0 && lastX >= 0) {
       const dx = (pointerX - lastX) / width,
         dy = (pointerY - lastY) / height
-      const speed = Math.min(0.075, Math.hypot(dx, dy))
+      const length = Math.hypot(dx, dy)
+      const speed = Math.min(0.075, length)
       if (speed > 0.0008) {
-        const head = Math.atan2(dy, dx)
-        const vx = cos(head),
-          vy = sin(head)
+        const norm = 1 / length
+        const vx = dx * norm,
+          vy = dy * norm
         for (const s of [-1, 1]) {
           wind.turn(
             pointerX / width + s * vy * 0.05,
             pointerY / height - s * vx * 0.05,
-            vx * speed * 17,
-            vy * speed * 17,
-            s * speed * 5
+            vx * speed * 2.1,
+            vy * speed * 2.1,
+            s * speed * 0.93
           )
         }
         turning += speed * (vx + vy * 2)
@@ -102,7 +119,13 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
     }
     lastX = pointerX
     lastY = pointerY
-    if (activeUntil > clock) wind.step()
+    if (activeUntil > clock) {
+      flowTime += dt
+      while (flowTime >= 1 / 60) {
+        wind.step()
+        flowTime -= 1 / 60
+      }
+    }
   }
 
   function shape(points: Point[]) {
@@ -138,11 +161,15 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
     const elapsed = time - launch
     const radius = min(w * 0.17, h * 0.14)
     const recover = Math.exp(-dt * 3.8)
-    const radius2 = radius * radius
     const flight = elapsed < 5.7
     lift(dt)
     const windy = activeUntil > time
-    if (flight && emblem.length < count * 2) emblem = swift(count)
+    const settling = activeUntil + 1.8 > time && activeUntil > 0
+    const force = dt * 35 * ramp((activeUntil - time) * 2)
+    const arrival = time - entrance
+    const entering = arrival < 2.5
+    if (entering || flight) pattern.begin(entering ? arrival : elapsed, w, h)
+    if (flight && !trace && emblem.length < count * 2) emblem = swift(count)
     if (flight && trace && gesture.length !== count * 2) gesture = shape(trace)
     const mark = trace ? gesture : emblem
     const spread = min(w * 0.86, h * 0.91)
@@ -161,25 +188,19 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
       const beat = a * tau + time * (0.7 + c)
       const drift = u * 12 + time * 1.26
       let x = points[p] + breeze * (cos(beat) + 0.45 * cos(drift))
-      let y = points[p + 1] + breeze * (sin(beat) + 0.65 * sin(drift))
+      const sway = sin(beat)
+      let y = points[p + 1] + breeze * (sway + 0.65 * sin(drift))
       let size = seeds[k + 5]
-      let bank = sin(beat) * 0.5 + (c - 0.5) * 1.5
+      let bank = sway * 0.5 + (c - 0.5) * 1.5
+      if (entering || flight) {
+        if (entering) pattern.arrive(x, y, a, b, c, d)
+        else pattern.pass(x, y, u, a, b, c, d)
+        x = pattern.x
+        y = pattern.y
+        size *= pattern.scale
+        bank += pattern.bank
+      }
       if (flight) {
-        const phase = elapsed - 0.45 * u - 0.42 * b
-        const soar = ramp(phase / 1.35) * ramp((4.8 - phase) / 1.4)
-        // A rolling wave crosses the flock. Each streamline has a different depth.
-        const along = u * 1.12 - 0.06 + 0.24 * (a - 0.5)
-        const angle = along * (6.8 + 1.65 * sin(gust)) + elapsed * 1.95 + (c - 0.5) * 0.93 + gust
-        const twist = b * tau + elapsed * (1.75 + 0.55 * sin(gust * 2))
-        const depth = sin(twist) * (0.55 + 0.45 * cos(angle * 1.7))
-        const arc = sin(angle) * (0.16 + 0.065 * depth)
-        const wingX = along + cos(angle) * 0.12 + depth * 0.21
-        const wingY = 0.4 + arc + 0.11 * depth + (d - 0.5) * 0.086 + 0.1 * cos(twist) * sin(angle)
-        x += (wingX * w - x) * soar
-        y += (wingY * h - y) * soar
-        size *= 1 + soar * (depth + seeds[k + 4])
-        bank += cos(angle) * soar
-
         // Each wing flexes from the shoulder, out to the tips. A few strays
         // lag behind so the figure never completely loses its fringes.
         const reveal = ramp((elapsed - 1.32 - c * 0.29) / 0.87) * ramp((4.12 - elapsed - a * 0.28) / 0.91)
@@ -195,49 +216,63 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
         size += (span * (0.64 + b) - size) * join
       }
 
-      const dx = x - pointerX
-      const dy = y - pointerY
-      const dist2 = dx * dx + dy * dy
-      let sx = scatter[p] * recover,
-        sy = scatter[p + 1] * recover
-      if (windy) {
-        const px = (x + sx) / w,
-          py = (y + sy) / h
-        const factor = (0.6 + 0.8 * c) * dt * 35 * ramp((activeUntil - time) * 2)
-        sx += factor * w * wind.horizontal(px, py)
-        sy += factor * h * wind.vertical(px, py)
+      if (settling) {
+        let sx = scatter[p] * recover,
+          sy = scatter[p + 1] * recover
+        if (windy) {
+          const px = (x + sx) / w,
+            py = (y + sy) / h
+          const factor = (0.6 + 0.8 * c) * force
+          sx += factor * w * wind.horizontal(px, py)
+          sy += factor * h * wind.vertical(px, py)
+        }
+        scatter[p] = sx
+        scatter[p + 1] = sy
+        x += sx
+        y += sy
+        size += min(0.35, ((Math.abs(sx) + Math.abs(sy)) * 0.5) / radius) * span
+        bank += sy / radius
       }
-      if (dist2 < radius2) {
-        const distance = sqrt(dist2) + 0.01
-        const force = ((1 - distance / radius) ** 2 * radius * (1 + d)) / distance
-        const push = 1 - Math.exp(-dt * 18)
-        sx += (force * (dx - dy * 0.58) - sx) * push
-        sy += (force * (dy + dx * 0.58) - sy) * push
-      }
-      scatter[p] = sx
-      scatter[p + 1] = sy
-      birds[k] = x + sx
-      birds[k + 1] = y + sy
-      birds[k + 2] = size + min(1, (Math.abs(sx) + Math.abs(sy)) / radius) * span
-      birds[k + 3] = bank + sy / radius
+      birds[k] = x
+      birds[k + 1] = y
+      birds[k + 2] = size
+      birds[k + 3] = bank
       birds[k + 4] = d + time * (1.65 + a * 1.22)
       birds[k + 5] = c
     }
     const extras = passingBirds(birds, count, w, h, time)
-    // Leave a soft corridor around the small line of type.
-    for (let i = count * stride; i < (count + extras) * stride; i += stride) {
-      const dx = Math.abs(birds[i] - w / 2) / min(w * 0.4, 162)
-      const dy = (birds[i + 1] - caption) / 38
-      birds[i + 2] *= ramp((dx * dx + dy * dy - 0.64) * 1.45)
+    const guard =
+      offline || !halfWidth ? 0 : min(1, max(ramp((0.6 - elapsed) / 0.6), ramp((elapsed - 4.65) / 0.38)))
+    for (let i = 0; i < count + extras; i++) {
+      const k = i * stride
+      if (draft.active && dt) draft.steer(birds, k, i, time)
+      birds[k + 6] = light.shade(birds[k] / w, birds[k + 1] / h, birds[k + 5])
+      if (i >= count && !offline && !flight) {
+        const dx = max(0, Math.abs(birds[k] - w / 2) - min(w * 0.4, 225))
+        const dy = max(0, Math.abs(birds[k + 1] - h * 0.7) - min(30, h * 0.041))
+        birds[k + 2] *= ramp((dx * dx + dy * dy) / (18 + birds[k + 2]) ** 2)
+      }
+      // Protect the actual line of text, including translated gesture hints.
+      if (guard && Math.abs(birds[k + 1] - caption) < halfHeight + 54) {
+        const dx = max(0, Math.abs(birds[k] - w / 2) - halfWidth)
+        const dy = max(0, Math.abs(birds[k + 1] - caption) - halfHeight)
+        const gap = (dx * dx + dy * dy) / (13 + birds[k + 2] * 0.8) ** 2
+        if (gap < 1) birds[k + 2] *= 1 - guard * (1 - ramp(gap))
+      }
     }
     paint(birds, count + extras, w, h)
-    if (!offline) canvas.classList.toggle('flying', flight && elapsed < 5.03)
+    if (!offline) {
+      canvas.classList.toggle('flying', flight && elapsed < 5.03)
+      canvas.classList.toggle('entering', entering && arrival < 0.98)
+    }
   }
 
   function animate(now: number) {
     frame = 0
     if (paused || document.hidden || !intensity) return
-    if (now - previous >= 1000 / (width < 600 ? 40 : 60) - 1) {
+    // Skip work a slow painter cannot present. Form, pause and layout
+    // requests still always enqueue their last complete frame.
+    if (now - previous >= 1000 / (width < 600 ? 40 : 60) - 1 && (!paint.busy?.() || now - previous >= 66)) {
       const dt = min(0.067, (now - previous) / 1000) * intensity
       clock += dt
       previous = now
@@ -263,6 +298,14 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
   if (!offline) document.addEventListener('visibilitychange', start)
 
   return {
+    get seed() {
+      return flightSeed
+    },
+    light(pixels: Uint8Array) {
+      light.update(pixels)
+      if (!intensity && target) render(0)
+      return light
+    },
     form(message: Message) {
       width = offline ? canvas.width : canvas.clientWidth
       height = offline ? canvas.height : canvas.clientHeight
@@ -270,26 +313,38 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
       target = layout(message, width, height)
-      caption = target.bottom + min(height * 0.035, 34) + 10
+      draft = new Draft(target.count + 360)
       birds = new Float32Array((target.count + 360) * stride)
       scatter = new Float32Array(target.count * 2)
       seeds = new Float32Array(target.count * stride)
       const rand = randomSequence()
       for (let k = 0; k < seeds.length; k += stride) {
         for (let j = 0; j < 4; j++) seeds[k + j] = rand()
-        seeds[k + 4] = 1.8 * rand() ** 9
+        rand() // Keep the original deterministic formation sequence.
         seeds[k + 5] = target.span * (0.57 + seeds[k + 1] * 0.8 + 0.67 * seeds[k + 3] ** 9)
       }
       render(0)
       start()
       return target.bottom
     },
+    protect(top: number, w: number, h: number) {
+      caption = top + h / 2
+      halfWidth = w / 2 + 5
+      halfHeight = h / 2 + 2
+      if (!w) halfWidth = 0
+      if (!intensity && target) render(0)
+    },
+    enter() {
+      if (intensity && !offline) entrance = clock
+    },
     fly(arrival = false) {
       if (!intensity) return
       if (!arrival && clock - launch < 5.4) return
-      if (!offline) gust = (clock * 0.73 + turning * 1.1) % tau
+      entrance = -10
+      flightSeed = ++sequence + Math.abs(turning % 1)
+      pattern = new Choreography(flightSeed)
       if (arrival) trace = undefined
-      launch = clock - (arrival ? 3.18 : 0)
+      launch = clock - (arrival ? 3.74 : 0)
       canvas.classList.add('flying')
       render(0)
       pointerX = -1000
@@ -308,6 +363,7 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
       trace = points.length ? points : undefined
       gesture = new Float32Array(0)
       launch = -10
+      entrance = -10
     },
     point(x: number, y: number) {
       pointerX = x
@@ -316,7 +372,9 @@ export function createFlock(canvas: HTMLCanvasElement, offline = false) {
     setSpeed(speed: number) {
       intensity = speed
       if (!speed && target) {
-        launch = -10
+        entrance = launch = -10
+        pointerX = lastX = -1
+        draft = new Draft(target.count + 360)
         scatter.fill(0)
         activeUntil = -1
         wind = new Current()
