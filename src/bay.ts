@@ -1,8 +1,14 @@
+import { coastline } from './harbor'
+import { gpuMeter, softwareMeter } from './meter'
+import type { Light } from './light'
 import { horizon } from './horizon'
 import { randomSequence } from './formation'
 
 export type Sky = {
   time: number
+  signal: number
+  day: number
+  dawn: number
   dark: number
   storm: number
   flash: number
@@ -17,6 +23,9 @@ export type Sky = {
 export function initial(): Sky {
   return {
     time: 0,
+    signal: -20,
+    day: 0,
+    dawn: 0,
     dark: 0,
     storm: 0,
     flash: 0,
@@ -61,14 +70,14 @@ function volume(rand: () => number) {
   return Uint8Array.from(density, (x) => Math.min(255, x * 255))
 }
 
-export async function renderer(canvas: Surface) {
+export async function renderer(canvas: Surface, light: Light, offline = false) {
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
     preserveDrawingBuffer: true,
     depth: false,
-  })
-  if (!gl) return software(canvas)
+  }) as WebGL2RenderingContext | null
+  if (!gl) return software(canvas, light)
   const completion = gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()!
   function use(type: number, source: string) {
@@ -108,6 +117,8 @@ export async function renderer(canvas: Surface) {
   const loc = (key: string) => gl.getUniformLocation(program, key)
   gl.uniform1i(loc('vapor'), 1)
   gl.uniform1i(loc('octaves'), 6)
+  const measure = gpuMeter(gl, light, offline)
+  const solar = loc('solar')
   const res = loc('resolution'),
     time = loc('clock'),
     dusk = loc('dusk'),
@@ -120,6 +131,7 @@ export async function renderer(canvas: Surface) {
     const { width: w, height: h } = canvas
     gl.viewport(0, 0, w, h)
     gl.uniform2f(res, w, h)
+    gl.uniform2f(solar, s.day, s.dawn)
     gl.uniform1f(time, s.time)
     gl.uniform1f(dusk, s.dark)
     gl.uniform1f(storm, s.storm)
@@ -133,12 +145,16 @@ export async function renderer(canvas: Surface) {
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     if (waterOnly) gl.disable(gl.SCISSOR_TEST)
+    else measure(s, w / h)
   }
 }
 
 // Built independently for browsers without hardware canvas support.
-export function software(canvas: Surface) {
-  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!
+export function software(canvas: Surface, light: Light) {
+  const measure = softwareMeter(canvas, light)
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true }) as
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D
   return (s: Sky, waterOnly = false) => {
     const w = canvas.width,
       h = canvas.height,
@@ -153,7 +169,11 @@ export function software(canvas: Surface) {
         ? ['#160e20', '#29132a', '#3d1b27', '#59242b', '#d34b2c']
         : dark
           ? ['#020510', '#010314', '#04112a', '#023583', '#163667']
-          : ['#626fa4', '#b497b5', '#efaca5', '#ff985c', '#fb5625']
+          : s.day > 0.45
+            ? ['#5397c5', '#74b7dc', '#acd8ee', '#ffdec1', '#ffcca4']
+            : s.dawn > 0.5
+              ? ['#486493', '#ad9dc7', '#fdbfae', '#ffbf93', '#ffad53']
+              : ['#626fa4', '#b497b5', '#efaca5', '#ff985c', '#fb5625']
     if (!waterOnly) {
       const fill = ctx.createLinearGradient(0, 0, 0, H)
       hues.forEach((c, i) => fill.addColorStop(i / 4, c))
@@ -203,10 +223,7 @@ export function software(canvas: Surface) {
       ctx.moveTo(0, H)
       for (let i = 0; i < w; i++) {
         const x = i / w
-        const m =
-          0.03 * Math.exp(-(((x - 0.722) / 0.06) ** 2)) +
-          0.065 * Math.exp(-(((x - 0.94) / 0.119) ** 2)) +
-          0.018 * Math.exp(-(((x - 0.145) / 0.016) ** 2))
+        const m = coastline(x, w / h)
         ctx.lineTo(i, H - h * m * (1 + 0.06 * rand() + 0.044 * Math.sin(x * 138)))
       }
       ctx.lineTo(w, H)
@@ -231,5 +248,6 @@ export function software(canvas: Surface) {
       ctx.fillRect(x, H + v * (h - H), w * (0.004 + v * 0.03) * fresh(), 0.55 + 1.15 * v)
     }
     ctx.globalAlpha = 1
+    if (!waterOnly) measure(s, w / h)
   }
 }

@@ -1,9 +1,10 @@
+import type { Light } from './light'
 import { renderer, software, type Sky } from './bay'
 
 // Give the first frame to a lightweight renderer. Expensive GPU compilation
 // runs off the main thread while navigation and the flock are already live.
-export function daylight(base: HTMLCanvasElement) {
-  let first: ReturnType<typeof software> | undefined = software(base)
+export function daylight(base: HTMLCanvasElement, light: Light) {
+  let first: ReturnType<typeof software> | undefined = software(base, light)
   let view = base
   // Older Safari builds may expose WebGL 2 without transferring the canvas.
   if (!window.Worker || !window.OffscreenCanvas || !('transferControlToOffscreen' in base)) {
@@ -12,7 +13,7 @@ export function daylight(base: HTMLCanvasElement) {
     local.setAttribute('aria-hidden', 'true')
     let current = first
     let last: Sky | undefined
-    renderer(local)
+    renderer(local, light)
       .then((paint) => {
         current = paint
         base.after(local)
@@ -53,7 +54,7 @@ export function daylight(base: HTMLCanvasElement) {
     worker?.terminate()
     worker = undefined
     front?.remove()
-    first = software(base)
+    first = software(base, light)
     view = base
     if (latest) first(latest)
   }
@@ -67,6 +68,7 @@ export function daylight(base: HTMLCanvasElement) {
       worker = new Worker('/sky-worker.js', { type: 'module' })
       worker.onerror = fallback
       worker.onmessage = ({ data }) => {
+        if (data instanceof Uint8Array) return light(data)
         if (data === 'fallback') return fallback()
         if (data === 'painted' && front && first) {
           first = undefined

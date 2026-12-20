@@ -1,3 +1,4 @@
+import { bayTime, lightAt, parseTime, stamp, sunTimes } from './hours'
 import { createFlock } from './flock'
 import { signature } from './formation'
 import { flyBy, setSound } from './sound'
@@ -14,7 +15,18 @@ const tr = (en: string, spanish: string) => (es ? spanish : en)
 const fontLoaded = document.fonts.load('785 100px Manrope').catch(() => [])
 const flock = createFlock(canvas)
 const orb = byId('orb')
-const ocean = sea(byId('sky') as HTMLCanvasElement, byId('weather') as HTMLCanvasElement, orb, flock.strike)
+const ocean = sea(
+  byId('sky') as HTMLCanvasElement,
+  byId('weather') as HTMLCanvasElement,
+  orb,
+  flock.strike,
+  (pixels) => {
+    const field = flock.light(pixels)
+    const middle = (roleY || viewHeight * 0.54) / Math.max(1, viewHeight)
+    byId('role').classList.toggle('pale', field.shade(0.5, middle) >= 4)
+    byId('actions').classList.toggle('pale', field.shade(0.56, 0.7) >= 4)
+  }
+)
 const profile = byId('profile') as HTMLDialogElement
 const sharing = byId('sharing') as HTMLDialogElement
 const language = byId('language') as HTMLAnchorElement
@@ -41,16 +53,19 @@ let filmController: AbortController | undefined
 let motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
 let sound = false
 
+let roleY = 0
 let viewWidth = 0,
   viewHeight = 0
 function resize() {
   viewWidth = stage.clientWidth
   viewHeight = stage.clientHeight
-  const bottom = flock.form(message ?? { text: signature })
   ocean.refresh()
-  stage.style.setProperty('--role', bottom + Math.min(innerHeight * 0.035, 34) + 'px')
+  const bottom = flock.form(message ?? { text: signature })
+  stage.style.setProperty('--role', bottom + Math.min(viewHeight * 0.035, 34) + 'px')
+  if (document.body.classList.contains('ready')) protectRole()
 }
 function release() {
+  ocean.signal()
   if (path.length) ocean.play(path)
   else if (storm) ocean.hit(0.22 + 0.56 * Math.random(), 0.43)
   flock.fly()
@@ -164,7 +179,7 @@ stage.addEventListener('pointerdown', (e) => {
   if (motion) ocean.hit(p.x, p.y)
 })
 stage.addEventListener('pointermove', (e) => {
-  if (e.target === orb) return
+  if (e.target === orb && orb.hasPointerCapture(e.pointerId)) return
   if (e.target === stage) flock.point(e.clientX, e.clientY)
   else flock.point(-1000, 0)
   if (pointer !== e.pointerId || !motion) return
@@ -196,6 +211,7 @@ stage.addEventListener('pointercancel', () => {
   flock.point(-1000, 0)
 })
 stage.addEventListener('pointerleave', () => flock.point(-1000, 0))
+window.addEventListener('blur', () => flock.point(-1000, 0))
 
 function notify(text: string) {
   clearTimeout(noticeTimer)
@@ -205,7 +221,76 @@ function notify(text: string) {
   noticeTimer = window.setTimeout(() => (label.textContent = ''), 2600)
 }
 
+const clock = byId('clock')
+const dial = byId('dial')
+const hour = byId('hour') as HTMLInputElement
+let day = bayTime()
+let times = sunTimes(day.index)
+let selected: number | null = null
+let preset = false
+let firstVisit = true
+function face() {
+  const t = selected ?? (preset ? (dark ? 0 : times.set) : day.minutes)
+  const live = selected === null && !preset
+  const label = stamp(t)
+  clock.querySelector('time')!.textContent = label
+  clock.classList.toggle('live', live)
+  hour.value = String(t)
+  hour.setAttribute('aria-valuetext', label)
+  const rise = times.rise / 14.4,
+    set = times.set / 14.4
+  hour.style.setProperty(
+    '--ribbon',
+    `linear-gradient(90deg,#1e285a,#405796 ${rise - 6}%,#fba0a0 ${rise}%,#ffdaaa ${rise + 4}%,#78c5f4 50%,#ffca83 ${set - 6}%,#fc784d ${set}%,#484686 ${set + 6}%,#1e285a)`
+  )
+  byId('phase').textContent = live
+    ? tr('Live in Mazatlán', 'Ahora en Mazatlán')
+    : tr('Mazatlán time', 'Hora de Mazatlán')
+  byId('now').textContent = tr('Now ', 'Ahora ') + stamp(day.minutes)
+}
+function selectTime(next: number | null, commit = true) {
+  clearTimeout(tipTimer)
+  byId('role').textContent = tr('Software Developer', 'Desarrollador de software')
+  selected = next
+  preset = false
+  day = bayTime()
+  times = sunTimes(day.index)
+  storm = false
+  appearance(true)
+  if (commit) writeURL()
+}
+function toggleDial(open: boolean) {
+  dial.hidden = !open
+  clock.setAttribute('aria-expanded', String(open))
+}
+clock.onclick = () => toggleDial(dial.hidden)
+// Only commit the address on release. A single drag may emit hundreds
+// of input events, enough to trip the browser's history write limits.
+hour.oninput = () => selectTime(Number(hour.value), false)
+hour.onchange = () => writeURL()
+byId('now').onclick = () => selectTime(null)
+for (const option of dial.querySelectorAll<HTMLButtonElement>('[data-moment]')) {
+  option.onclick = () => {
+    const key = option.dataset.moment as keyof typeof times | 'night'
+    selectTime(key === 'night' ? 0 : times[key])
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !dial.hidden) {
+    toggleDial(false)
+    clock.focus()
+  }
+})
+function closeOutside(e: Event) {
+  if (!dial.hidden && !byId('timepiece').contains(e.target as Node)) toggleDial(false)
+}
+document.addEventListener('pointerdown', closeOutside)
+document.addEventListener('focusin', closeOutside)
+
 function appearance(instant = false) {
+  const light = preset ? undefined : lightAt(selected ?? day.minutes, day.index)
+  if (light) dark = light.dark >= 0.5
+  face()
   stage.classList.remove('eclipse')
   orb.classList.remove('raised')
   const theme = byId('theme')
@@ -227,7 +312,8 @@ function appearance(instant = false) {
   orb.querySelector('span')!.textContent = dark
     ? tr('Move the moon', 'Mueve la luna')
     : tr('Lift the sun', 'Eleva el sol')
-  ocean.setLight(dark, storm, instant)
+  ocean.setLight(dark, storm, instant, light)
+  theme.setAttribute('aria-label', dark ? tr('Sunset', 'Atardecer') : tr('Night sky', 'Cielo nocturno'))
   byId('storm').setAttribute('aria-pressed', String(storm))
   byId('storm').querySelector('span')!.textContent = storm
     ? tr('Clear skies', 'Despejar')
@@ -252,6 +338,12 @@ function appearance(instant = false) {
 function route(hash: string, push = false) {
   const url = new URL(location.href)
   url.search = storm ? (dark ? '?night&storm' : '?storm') : dark ? '?night' : ''
+  if (!preset) {
+    url.search = ''
+    if (selected !== null || hash || storm || orb.classList.contains('raised'))
+      url.searchParams.set('at', stamp(selected ?? day.minutes).replace(':', ''))
+    if (storm) url.search += '&storm'
+  } else if (!storm && !dark && !orb.classList.contains('raised')) url.search = '?sunset'
   if (!storm && orb.classList.contains('raised')) {
     const s = ocean.snapshot()
     url.searchParams.set('light', Math.round(s.x * 1000) + '-' + Math.round(s.y * 1000))
@@ -278,12 +370,15 @@ function display(next: Message | null, arrive: boolean) {
     : ''
   resize()
   if (arrive) {
+    ocean.signal()
     flock.fly(true)
     flyBy()
   }
 }
 
 byId('theme').onclick = () => {
+  preset = true
+  selected = null
   dark = !dark
   storm = false
   appearance()
@@ -368,6 +463,7 @@ video.onclick = async () => {
     await film(
       message ?? { text: signature },
       ocean.snapshot(),
+      flock.seed,
       path,
       innerWidth < innerHeight,
       controller.signal,
@@ -422,12 +518,18 @@ async function openPage() {
   const valid = parts.length === 2 && validPath(parts[1]) && (next || parts[0] === '#g1')
   path = valid ? unpack(parts[1]) : []
   const query = new URLSearchParams(location.search)
+  selected = parseTime(query.get('at'))
+  preset =
+    selected === null &&
+    (query.has('night') || query.has('sunset') || query.has('light') || query.has('storm') || !!location.hash)
   dark = query.has('night')
   storm = query.has('storm')
   appearance(true)
   if (location.hash && !valid && !(next && parts.length === 1))
     notify(tr('Invalid flight link', 'Enlace de vuelo inválido'))
   flock.carry(path)
+  if (firstVisit && !path.length && !next) flock.enter()
+  firstVisit = false
   display(next, !!next && !path.length)
   const placement = query.get('light')
   if (!storm && placement && /^\d{1,3}-\d{1,3}$/.test(placement)) {
@@ -439,12 +541,40 @@ async function openPage() {
   if (path.length && motion) replayTimer = window.setTimeout(release, 850)
 }
 
+function syncClock() {
+  if (document.hidden) return
+  const now = bayTime()
+  if (now.minutes === day.minutes && now.index === day.index) return
+  day = now
+  times = sunTimes(day.index)
+  if (
+    !preset &&
+    selected === null &&
+    !storm &&
+    !orb.classList.contains('raised') &&
+    !message &&
+    !path.length &&
+    pointer === undefined
+  ) {
+    appearance(true)
+  } else if (preset || selected !== null) face()
+  else byId('now').textContent = tr('Now ', 'Ahora ') + stamp(day.minutes)
+}
+window.setInterval(syncClock, 10000)
+document.addEventListener('visibilitychange', syncClock)
 window.addEventListener('popstate', openPage)
 await fontLoaded
 await new Promise(requestAnimationFrame)
 speed()
 await openPage()
 document.body.classList.add('ready')
+const role = byId('role')
+function protectRole() {
+  roleY = role.offsetTop + role.offsetHeight / 2
+  flock.protect(role.offsetTop, role.offsetWidth, role.offsetHeight)
+}
+new ResizeObserver(protectRole).observe(role)
+protectRole()
 new ResizeObserver(() => {
   if (viewWidth !== stage.clientWidth || viewHeight !== stage.clientHeight) resize()
 }).observe(stage)

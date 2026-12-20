@@ -1,3 +1,4 @@
+import { harbor } from './harbor'
 import { clamp, at, type Point } from './gestures'
 import { type Sky } from './bay'
 
@@ -160,8 +161,15 @@ export function weather(canvas: HTMLCanvasElement) {
     ctx.restore()
   }
 
+  let clearAll = true
   return (s: Sky, points: Point[] = [], progress = 2, still = false) => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    // On fair days only the harbor changes on this layer. Clear the
+    // entire surface once when the last trail or weather system leaves.
+    const full = s.storm > 0.012 || s.dark > 0.28 || (points.length > 1 && progress < 2)
+    const y = full || clearAll ? 0 : Math.floor(canvas.height * 0.62)
+    ctx.clearRect(0, y, canvas.width, canvas.height - y)
+    clearAll = full
+    harbor(ctx,s,still)
     if (s.storm > 0.012) {
       if (!still) shower(s)
       if (s.flash > 0.013)

@@ -7,6 +7,7 @@ uniform vec2 resolution;
 uniform float clock;
 uniform int octaves;
 uniform float dusk;
+uniform vec2 solar;
 uniform float storm;
 uniform float flash;
 uniform vec2 strike;
@@ -40,6 +41,7 @@ vec3 terrain(vec2 p,float h) {
   float ridge = n(vec2(p.x*44.,p.y*73.));
   float aerial = .25+.6*bell((p.x+.7)/.5) + .5*bell((p.x-.26)/.17);
   vec3 rock = vec3(.065,.06,.109)+vec3(.112,.046,.03)*aerial+ridge*.021;
+  rock += vec3(.027,.102,.151)*solar.x*(.51+aerial);
   rock = mix(rock,vec3(.015,.027,.074),dusk);
   return mix(rock,vec3(.013,.046,.072)*(.65+.45*ridge),storm);
 }
@@ -91,6 +93,26 @@ vec3 sunset(vec2 p) {
   c+=vec3(.085,.056,-.081)*exp(-dist*8.);
   c-=vec3(.0,.105,.059)*bell(h/.142);
   c-=vec3(.013,.007,.024)*bell((h-.35)/.24);
+  // Pearl and rose before sunrise. Later, high light picks out the
+  // sunward edges of the low islands of cloud.
+  vec3 morning = mix(vec3(1.,.73,.48),vec3(.96,.64,.68),band(h,.01,.34));
+  morning = mix(morning,vec3(.27,.42,.68),band(h,.28,.92));
+  morning += vec3(.19,.16,.09)*glow + (haze-.46)*.095 + vec3(.25,.16,.1)*ice;
+  c=mix(c,morning,solar.y);
+  if(solar.x>0.) {
+    vec3 noon=mix(vec3(.90,.773,.675),vec3(.52,.78,.927),band(h,-.029,.39));
+    noon=mix(noon,vec3(.193,.516,.772),band(h,.32,1.));
+    noon+=vec3(.115,.09,.073)*glow;
+    vec2 v=p*vec2(4.,9.)+wind*3.;
+    float bank=mist(v);
+    float fold=mist(v*2.67+bank*1.62);
+    float billow=mist(v*6.7+1.18*fold);
+    float layer=bell((h-.136-.025*sin(p.x*9.))/.07);
+    float under=band(bank+.27*(fold-.5)+.127*(billow-.5),.5,.64)*layer;
+    noon=mix(noon,mix(vec3(.68,.71,.78),vec3(1.,.964,.902),band(bank+.65*fold,.72,.996)),.79*under);
+    noon+=ice*vec3(.21,.19,.15)+vec3(.118,.082,.073)*(haze-.43);
+    c=mix(c,noon,solar.x);
+  }
   return c;
 }
 
@@ -137,8 +159,9 @@ vec3 air(vec2 p) {
     float radius=.0108+.0018*dusk+.049*cover;
     float disk=1.-band(r,radius-.86/resolution.y,radius+.86/resolution.y);
     c+=ray*(.49*exp(-r*59.)+.11*exp(-r*13.))*sun.z;
+    c-=solar.x*(1.-dusk)*vec3(.017,.12,.13)*exp(-r*16.);
     float maria=mist(410.*(p-sun.xy));
-    c=mix(c,mix(vec3(1.,.997,.889),vec3(.79,.84,.93)*(.80+.55*maria),dusk),disk*sun.z);
+    c=mix(c,mix(vec3(1.,.997,.91),vec3(.79,.84,.93)*(.80+.55*maria),dusk),disk*sun.z);
     c-=vec3(.12,.08,.01)*sin(dusk*3.14159);
     if(cover>.001) {
       vec2 axis=(p-sun.xy)/max(.0001,r);
@@ -191,6 +214,8 @@ vec3 water(vec2 p) {
   float normal=slope+.25*crosswave;
   vec3 sea=mix(vec3(.146,.146,.223),vec3(.033,.062,.113),depth);
   vec3 surf=vec3(.56,.39,.37);
+  sea+=solar.x*mix(vec3(.09,.267,.327),vec3(.001,.057,.076),depth);
+  surf=mix(surf, vec3(.52,.693,.82), solar.x);
   sea=mix(sea,vec3(.015,.032,.083)+vec3(.036,.058,.13)*(1.-depth),dusk);
   surf=mix(surf,vec3(.26,.35,.6),dusk);
   sea=mix(sea,vec3(.012,.08,.125)+vec3(.018,.049,.073)*(1.-depth),storm);
@@ -205,6 +230,7 @@ vec3 water(vec2 p) {
   float track=bell(dx/width);
   float shine=track*(.09+band(slope,.025,.48)*1.18);
   vec3 sunColor=mix(vec3(1.15,.311,.026),vec3(.57,.68,.9),dusk);
+  sunColor=mix(sunColor,vec3(1.,.88,.64),solar.x*(1.-dusk));
   sea+=sunColor*sun.z*(1.-storm)*(shine*(1.-.46*depth)+.17*exp(-abs(dx)*4.5-z*.00045)*(1.-depth));
   sea*=1.-vec3(.37,.61,.48)*band(sun.y,.375,.635)*(1.-dusk)*(1.-storm);
   sea+=storm*flash*vec3(.4,.66,1.)*bell((p.x-strike.x+crosswave*.14)/.106)*(.21+1.45*surface);

@@ -142,14 +142,18 @@ a:active, button:active { transform: scale(.96) }
 #stage.storm .brand { filter:drop-shadow(0 2px 5px #081b2d) }
 #stage.storm #create { text-shadow:0 1px 5px #0e1424 }
 .custom #storm { display:none }
-#birds, .brand img { transition: filter 1.1s, opacity .45s }
+#birds { transition: opacity .45s }
 .night { --paper: #0f1424; --ink: #eff6ff; color: var(--ink) }
-.night #birds, .night .brand img { filter: invert(1) }
+.night .brand img { filter: brightness(0) invert(1) }
 #theme { margin-inline: -.5em .3em }
 #theme svg { width: 1.4em; height: 1.4em }
 .night #theme svg { transform: rotate(150deg) }
 #theme svg { transition: transform .9s }
-header { transition: color 1s }
+header { z-index: 2 }
+#role, #actions { --ink:#0f1424; --paper:#fff9f4; color:var(--ink) }
+#role.pale, #actions.pale { --ink:#eff6ff; --paper:#0f1424 }
+#role.pale { text-shadow: 0 1px 6px #05112880 }
+#actions.pale #create { text-shadow:0 1px 6px #051128b0 }
 .brand span { display: none }
 .custom .brand span, #birds.flying ~ header .brand span { display: inline; font-weight: 680 }
 #actions #create { background:transparent; color:var(--ink); padding-inline:.82em; font-weight:650 }
@@ -158,7 +162,7 @@ header { transition: color 1s }
 #birds.flying ~ main #role { opacity: 0 }
 #birds.flying ~ main #actions { opacity: 0 }
 #birds.flying ~ main #actions:not(:focus-within,:hover) button { pointer-events:none }
-#actions { transition: opacity .48s }
+
 #birds.flying ~ main #actions:focus-within, #birds.flying ~ main #actions:hover { opacity: 1 }
 #stage:has(dialog[open]) #birds { opacity: 0; transition: none }
 #studio .tip { font-size: .95rem; margin: 1rem auto 0 }
@@ -207,7 +211,7 @@ h1 {
   line-height: .94;
   letter-spacing: -.04em;
 }
-#birds.painted ~ main h1, .custom h1 {
+#birds.painted ~ main h1, #birds.entering ~ main h1, .custom h1 {
   clip-path: inset(50%);
   width: 1px;
   height: 1px;
@@ -215,6 +219,10 @@ h1 {
 }
 #role {
   top: var(--role,55%);
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  inset-inline: 0;
+  margin-inline: auto;
   font-size: clamp(15px,1.35vw,24px);
   letter-spacing: -.015em;
   font-weight: 570;
@@ -241,7 +249,7 @@ h1 {
 .solid:focus-visible { outline-color: var(--ink) }
 @media (hover:hover) {
   .solid:not(:disabled):hover { transform: translateY(-3px); background: #282d44 }
-  .night .solid:not(:disabled):hover { background: #c2e6ff }
+  #actions.pale .solid:not(:disabled):hover, .night dialog .solid:not(:disabled):hover { background: #c2e6ff }
   footer button:hover { transform: translateY(-2px) }
 }
 footer { bottom: var(--bottom); color: #fff9f4; font-weight: 510 }
@@ -422,7 +430,7 @@ body:not(.ready) .js, [hidden] { display: none !important }
 @media (max-height: 540px) {
   header { top: 9px }
   footer { bottom: max(env(safe-area-inset-bottom),5px) }
-  #actions { top: 72% }
+  #actions { top: 70% }
   .solid { padding: .55em 1.2em; font-size: .9rem }
   #role { font-size: .9rem }
 }
@@ -442,3 +450,41 @@ body:not(.ready) .js, [hidden] { display: none !important }
 #stage.storm #actions #create { background:#091c2f40 }
 #stage.storm #role {text-shadow:0 1px 7px #0c1526}
 #stage.storm #actions #create:hover {background:#091c2f88}
+#timepiece { position:relative; margin-right:auto; margin-left:clamp(14px,1.6vw,30px) }
+#clock { border-radius:6px; font-size:.78em; font-variant-numeric:tabular-nums; letter-spacing:.01em; gap:.52em; font-weight:640 }
+#clock:focus-visible {outline-width:2px}
+#zone { font-size:.83em; letter-spacing:.09em; font-weight:740 }
+#clock::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.46 }
+#clock.live::before { background:#ffde97; opacity:1; box-shadow:0 0 8px #ffce7099,0 0 1px 1px #7b462c60 }
+#clock svg { width:11px; height:11px; transition:transform .22s }
+#clock[aria-expanded=true] svg { transform: rotate(180deg) }
+#dial { position:absolute; top:100%; left:-14px; width:min(301px,100vw - 40px); border-radius:17px;
+  padding:4px 16px 2px; color:#f4f6ff; background:#0b152bec; box-shadow:0 12px 38px #0a133031;
+  font-size:14px; backdrop-filter:blur(16px); font-weight:550 }
+#dial div { display:flex; align-items:center; justify-content:space-between }
+#dial button { color:#dfe8ff; font-weight:550; font-size:13px }
+#dial button:hover, #dial #now { color:#ffda96 }
+#phase {letter-spacing:.01em}
+#hour { appearance:none; position:relative; width:100%; background:transparent; margin:0; height:40px; cursor:ew-resize; touch-action:none; display:block }
+#hour::-webkit-slider-runnable-track { height:18px; border-radius:10px; background:var(--ribbon) }
+#hour::-moz-range-track { height:18px; border-radius:10px; background:var(--ribbon) }
+#hour::-webkit-slider-thumb { appearance:none; margin-top:-5px; width:7px; height:28px; border-radius:6px; background:white; box-shadow:0 0 4px #12122977 }
+#hour::-moz-range-thumb { width:7px; height:28px; border:0; border-radius:6px; background:white; box-shadow:0 0 4px #12122977 }
+#birds.flying ~ header #timepiece, .custom #timepiece { display:none }
+@media(max-width:540px) {
+  #timepiece {margin-left:10px}
+  #dial {left:calc(-1 * (44px + 10px))}
+  #clock {font-size:12px;gap:.38em}
+  #clock::before {width:5px;height:5px}
+  header:has(#pass:not([hidden])) #timepiece { display:none }
+}
+@media(max-width:370px) {
+  #zone { display:none }
+  #timepiece {margin-left:6px}
+  #dial {left:-50px}
+}
+#birds.entering ~ main #role {opacity:0}
+#birds.entering ~ main #actions {opacity:0; transform:translateY(calc(-50% + 8px))}
+#birds.entering ~ main #actions:not(:focus-within) button {pointer-events:none}
+#actions {transition:opacity .54s,transform .7s}
+#birds.entering ~ main #actions:focus-within {opacity:1;transform:translateY(-50%)}

@@ -16,7 +16,7 @@ function draw(scene: Scene, force = false) {
 }
 async function compile() {
   try {
-    paint = await renderer(screen)
+    paint = await renderer(screen, (pixels) => postMessage(pixels))
     postMessage('ready')
     if (latest) draw(latest, true)
   } catch {
